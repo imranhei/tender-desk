@@ -298,169 +298,280 @@ class _TenderDetailsState extends State<_TenderDetails> {
   }
 
   @override
-  Widget build(BuildContext context) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.88,
-        minChildSize: 0.4,
-        maxChildSize: 0.96,
-        builder: (context, controller) => SafeArea(
-          top: false,
-          child: ListView(
-            controller: controller,
-            padding: const EdgeInsets.fromLTRB(22, 12, 22, 24),
-            children: [
-              const _SheetHandle(),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${_tender.source} · ${_tender.reference}',
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.primary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Close details',
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close),
-                  ),
-                ],
-              ),
-              Container(
-                margin: const EdgeInsets.only(bottom: 14),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF1D0),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Text(
-                  'Sample tender · for UI testing only',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF795B23)),
-                ),
-              ),
-              Text(
-                _tender.title,
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  height: 1.3,
-                ),
-              ),
-              const SizedBox(height: 14),
-              if (_tender.agency.isNotEmpty)
-                Text(
-                  _tender.agency,
-                  style: const TextStyle(color: Color(0xFF63776B)),
-                ),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  FilledButton.tonalIcon(
-                    onPressed: _saving ? null : _toggleFavorite,
-                    icon: _saving
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Icon(
-                            _tender.isFavorite
-                                ? Icons.star_rounded
-                                : Icons.star_outline_rounded,
-                          ),
-                    label: Text(
-                      _tender.isFavorite
-                          ? 'Remove favorite'
-                          : 'Add to Favorite',
-                    ),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: _saving ? null : _edit,
-                    icon: const Icon(Icons.edit_outlined, size: 18),
-                    label: const Text('Edit fields'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              _DetailField(
-                'Opening date',
-                '${_tender.openingDateDisplay} (${_tender.openingDateLabel.toLowerCase()})',
-              ),
-              _DetailField('Release date', formatDate(_tender.releaseDate)),
-              _DetailField(
-                  'Added to demo', formatAcstDateTime(_tender.addedAt)),
-              _DetailField(
-                  'Closing date', formatAcstDateTime(_tender.closingAt)),
-              _DetailField('Work type', _tender.workType),
-              _DetailField('Source status', _tender.sourceStatus),
-              _DetailField('Location', _tender.location),
-              _DetailField('Region', _tender.region),
-              _DetailField(
-                'Distance from ${_tender.cbdName}',
-                '${_tender.distanceDisplay}${_tender.distanceKm == null ? '' : ' · ${_tender.distanceMethod ?? 'manual'}'}',
-              ),
-              _DetailField('Fit with', _tender.fitFor.join(', ')),
-              if (_tender.isFavorite)
-                _DetailField('Assigned person', _tender.assignedPerson ?? ''),
-              const SizedBox(height: 12),
-              const Divider(),
-              const SizedBox(height: 10),
-              const Text(
-                'Details',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 10),
-              SelectableText(
-                _tender.description.isEmpty
-                    ? 'No sample description is available.'
-                    : _tender.description,
-                style: const TextStyle(fontSize: 14, height: 1.6),
-              ),
-              const SizedBox(height: 18),
-              const Text(
-                'Fictional example for UI testing. No live tender, documents or website link is attached.',
-                style: TextStyle(fontSize: 12, color: Color(0xFF63776B)),
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: 10),
-                Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ],
-            ],
-          ),
-        ),
-      );
-}
-
-class _DetailField extends StatelessWidget {
-  const _DetailField(this.label, this.value);
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    final t = _tender;
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.88,
+      minChildSize: 0.45,
+      maxChildSize: 0.96,
+      builder: (context, controller) => SafeArea(
+        top: false,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              label,
-              style: const TextStyle(fontSize: 11, color: Color(0xFF6D7F74)),
+            Expanded(
+              child: ListView(
+                controller: controller,
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                children: [
+                  const _SheetHandle(),
+                  Row(children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                          color: const Color(0xFFE7F0EB),
+                          borderRadius: BorderRadius.circular(6)),
+                      child: Text(t.source,
+                          style: TextStyle(
+                              color: primary,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700)),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                        child: Text(
+                            t.reference.isEmpty ? t.externalId : t.reference,
+                            style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF687C70)))),
+                    Text(t.isOpen ? 'Open' : 'Closed',
+                        style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color:
+                                t.isOpen ? primary : const Color(0xFF687C70))),
+                    IconButton(
+                        tooltip: 'Close details',
+                        onPressed: () => Navigator.pop(context),
+                        icon: const Icon(Icons.close_rounded, size: 20)),
+                  ]),
+                  Text(t.title,
+                      style: const TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                          height: 1.3)),
+                  if (t.agency.isNotEmpty) ...[
+                    const SizedBox(height: 5),
+                    Text(t.agency,
+                        style: const TextStyle(
+                            fontSize: 12, color: Color(0xFF687C70))),
+                  ],
+                  const SizedBox(height: 12),
+                  _DetailSection(
+                    title: 'Key dates',
+                    icon: Icons.calendar_today_outlined,
+                    children: [
+                      _FieldPair(
+                        left: _DetailField(
+                            'Opening · ${t.openingDateLabel.toLowerCase()}',
+                            t.openingDateDisplay,
+                            prominent: true),
+                        right: _DetailField(
+                            'Closing', formatTenderDateTime(t.closingAt, source: t.source),
+                            prominent: true),
+                      ),
+                      const Divider(height: 14),
+                      _FieldPair(
+                        left: _DetailField(
+                            'Release date', formatDate(t.releaseDate)),
+                        right: _DetailField(
+                            'Added to database', formatTenderDateTime(t.addedAt, source: t.source)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  _DetailSection(
+                    title: 'Tender information',
+                    icon: Icons.article_outlined,
+                    children: [
+                      _FieldPair(
+                          left: _DetailField('Work type', t.workType),
+                          right: _DetailField('Source status', t.sourceStatus)),
+                      const SizedBox(height: 10),
+                      _FieldPair(
+                          left: _DetailField('Location', t.location),
+                          right: _DetailField('Region', t.region)),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  _DetailSection(
+                    title: 'Company assessment',
+                    icon: Icons.business_center_outlined,
+                    children: [
+                      _FieldPair(
+                        left: _DetailField('Distance from ${t.cbdName}',
+                            '${t.distanceDisplay}${t.distanceKm == null ? '' : ' · ${t.distanceMethod ?? 'manual'}'}'),
+                        right: _DetailField('Fit with',
+                            t.fitFor.isEmpty ? 'Not set' : t.fitFor.join(', ')),
+                      ),
+                      if (t.isFavorite) ...[
+                        const SizedBox(height: 10),
+                        _DetailField(
+                            'Assigned person',
+                            t.assignedPerson?.trim().isNotEmpty == true
+                                ? t.assignedPerson!
+                                : 'Not assigned'),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  _DetailSection(
+                    title: 'Scope of work',
+                    icon: Icons.subject_rounded,
+                    children: [
+                      SelectableText(
+                          t.description.isEmpty
+                              ? 'No description is available.'
+                              : t.description,
+                          style: const TextStyle(fontSize: 13, height: 1.5)),
+                    ],
+                  ),
+                  if (t.sourceUrl.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    _DetailSection(
+                      title: 'Original tender URL',
+                      icon: Icons.link_rounded,
+                      children: [
+                        SelectableText(t.sourceUrl,
+                            style: TextStyle(
+                                fontSize: 12, color: primary, height: 1.4))
+                      ],
+                    ),
+                  ],
+                  if (_error != null) ...[
+                    const SizedBox(height: 10),
+                    Text(_error!,
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.error)),
+                  ],
+                ],
+              ),
             ),
-            const SizedBox(height: 3),
-            Text(
-              value.isEmpty ? 'Not available' : value,
-              style: const TextStyle(fontSize: 14, height: 1.4),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+              decoration: const BoxDecoration(
+                  color: Colors.white,
+                  border: Border(top: BorderSide(color: Color(0xFFDFE8E2)))),
+              child: LayoutBuilder(builder: (context, constraints) {
+                final edit = OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      minimumSize: const Size(44, 44),
+                      textStyle: const TextStyle(
+                          fontSize: 12, fontWeight: FontWeight.w600)),
+                  onPressed: _saving ? null : _edit,
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: const Text('Edit fields'),
+                );
+                final favorite = FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      minimumSize: const Size(44, 44),
+                      textStyle: const TextStyle(
+                          fontSize: 12, fontWeight: FontWeight.w600)),
+                  onPressed: _saving ? null : _toggleFavorite,
+                  icon: _saving
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2))
+                      : Icon(
+                          t.isFavorite
+                              ? Icons.star_rounded
+                              : Icons.star_outline_rounded,
+                          size: 19),
+                  label: Text(
+                      t.isFavorite ? 'Remove favorite' : 'Add to Favorite'),
+                );
+                if (constraints.maxWidth < 300 ||
+                    MediaQuery.textScalerOf(context).scale(14) > 18) {
+                  return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [favorite, const SizedBox(height: 6), edit]);
+                }
+                return Row(children: [
+                  Expanded(flex: 4, child: edit),
+                  const SizedBox(width: 8),
+                  Expanded(flex: 6, child: favorite)
+                ]);
+              }),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _DetailSection extends StatelessWidget {
+  const _DetailSection(
+      {required this.title, required this.icon, required this.children});
+  final String title;
+  final IconData icon;
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(11),
+        decoration: BoxDecoration(
+            color: const Color(0xFFF4F7F5),
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(color: const Color(0xFFE5ECE7))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(icon, size: 15, color: Theme.of(context).colorScheme.primary),
+            const SizedBox(width: 6),
+            Expanded(
+                child: Text(title,
+                    style: const TextStyle(
+                        fontSize: 12, fontWeight: FontWeight.w700)))
+          ]),
+          const SizedBox(height: 9),
+          ...children,
+        ]),
+      );
+}
+
+class _FieldPair extends StatelessWidget {
+  const _FieldPair({required this.left, required this.right});
+  final Widget left, right;
+  @override
+  Widget build(BuildContext context) =>
+      LayoutBuilder(builder: (context, constraints) {
+        if (constraints.maxWidth < 235 ||
+            MediaQuery.textScalerOf(context).scale(12) > 17) {
+          return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [left, const SizedBox(height: 8), right]);
+        }
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: left),
+          const SizedBox(width: 12),
+          Expanded(child: right)
+        ]);
+      });
+}
+
+class _DetailField extends StatelessWidget {
+  const _DetailField(this.label, this.value, {this.prominent = false});
+  final String label, value;
+  final bool prominent;
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label,
+              style: const TextStyle(fontSize: 10.5, color: Color(0xFF687C70))),
+          const SizedBox(height: 3),
+          Text(value.isEmpty ? 'Not available' : value,
+              style: TextStyle(
+                  fontSize: prominent ? 13 : 12.5,
+                  fontWeight: prominent ? FontWeight.w700 : FontWeight.w500,
+                  height: 1.35)),
+        ],
       );
 }
 

@@ -1,4 +1,4 @@
-# Tender Desk — UI Demo
+# Tender Desk — UI Tender Mate
 
 A standalone Flutter app for testing the tender interface with **fictional sample data**. It needs no Python server, MySQL database, API URL, access key, login or tender-site connection.
 

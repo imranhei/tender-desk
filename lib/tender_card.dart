@@ -1,5 +1,3 @@
-// Keep this compatibility import for Flutter 3.24–3.50 projects.
-// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import 'models.dart';
@@ -25,389 +23,262 @@ class TenderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final primary = theme.colorScheme.primary;
     final muted = theme.colorScheme.onSurfaceVariant;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFDFE8E2)),
+    final location =
+        tender.location.isNotEmpty ? tender.location : tender.region;
+    final favoriteLabel = favoriteTab
+        ? 'Discard'
+        : tender.isFavorite
+            ? 'Remove favorite'
+            : 'Add to Favorite';
+    final close = tender.closingAt;
+    final dueSoon = tender.isOpen &&
+        close != null &&
+        close.isAfter(DateTime.now()) &&
+        !close.isAfter(DateTime.now().add(const Duration(days: 3)));
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      color: Colors.white,
+      elevation: 0,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(13),
+        side: const BorderSide(color: Color(0xFFDFE8E2)),
       ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 15, 16, 5),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                _Pill(
-                  label: tender.source.isEmpty ? 'NT' : tender.source,
-                  color: const Color(0xFFEAF3EE),
-                  foreground: theme.colorScheme.primary,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    tender.reference.isEmpty
-                        ? tender.externalId
-                        : tender.reference,
-                    style: TextStyle(
-                      color: muted,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
+      child: InkWell(
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 2, 14, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  _Tag(tender.source.isEmpty ? 'NT' : tender.source,
+                      foreground: primary, background: const Color(0xFFE7F0EB)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      tender.reference.isEmpty
+                          ? tender.externalId
+                          : tender.reference,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: muted,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600),
                     ),
-                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
-                if (!tender.isOpen)
-                  const _Pill(
-                    label: 'Closed',
-                    color: Color(0xFFF1F2F0),
-                    foreground: Color(0xFF64716C),
+                  if (!tender.isOpen)
+                    const _Tag('Closed', foreground: Color(0xFF62716A)),
+                  IconButton(
+                    tooltip: 'Edit fields',
+                    onPressed: busy ? null : onEdit,
+                    iconSize: 18,
+                    color: primary,
+                    constraints:
+                        const BoxConstraints(minWidth: 44, minHeight: 44),
+                    icon: const Icon(Icons.edit_outlined),
                   ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            InkWell(
-              borderRadius: BorderRadius.circular(5),
-              onTap: onOpen,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Text(
-                  tender.title,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    height: 1.38,
+                  IconButton(
+                    tooltip: favoriteLabel,
+                    onPressed: busy ? null : onFavorite,
+                    color: primary,
+                    iconSize: 21,
+                    constraints:
+                        const BoxConstraints(minWidth: 44, minHeight: 44),
+                    icon: busy
+                        ? const SizedBox(
+                            width: 17,
+                            height: 17,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : Icon(favoriteTab
+                            ? Icons.remove_circle_outline
+                            : tender.isFavorite
+                                ? Icons.star_rounded
+                                : Icons.star_outline_rounded),
                   ),
-                ),
+                ],
               ),
-            ),
-            if (tender.agency.isNotEmpty) ...[
-              const SizedBox(height: 5),
-              Text(
-                tender.agency,
-                style: TextStyle(fontSize: 12, color: muted, height: 1.35),
-              ),
-            ],
-            const SizedBox(height: 15),
-            Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF6F8F6),
-                borderRadius: BorderRadius.circular(11),
-              ),
-              padding: const EdgeInsets.all(12),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final opening = _DateField(
+              Container(
+                margin: const EdgeInsets.only(right: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+                decoration: BoxDecoration(
+                    color: const Color(0xFFF3F7F4),
+                    borderRadius: BorderRadius.circular(8)),
+                child: LayoutBuilder(builder: (context, constraints) {
+                  final opening = _CompactDate(
                     label: 'Opening · ${tender.openingDateLabel.toLowerCase()}',
                     value: tender.openingDateDisplay,
-                    icon: Icons.event_available_outlined,
                   );
-                  final closing = _DateField(
+                  final closing = _CompactDate(
                     label: 'Closing',
-                    value: tender.closingAt == null
+                    value: close == null
                         ? 'Not published'
-                        : formatDate(tender.closingAt, acst: true),
-                    secondary: tender.closingAt == null
+                        : formatTenderDate(close, source: tender.source),
+                    time: close == null
                         ? null
-                        : formatAcstTime(tender.closingAt),
-                    icon: Icons.event_busy_outlined,
+                        : formatTenderTime(close, source: tender.source),
+                    accent: dueSoon ? const Color(0xFF9A5A18) : null,
                   );
-                  if (constraints.maxWidth < 245 ||
+                  if (constraints.maxWidth < 230 ||
                       MediaQuery.textScalerOf(context).scale(12) > 17) {
                     return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [opening, const SizedBox(height: 12), closing],
-                    );
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          opening,
+                          const SizedBox(height: 5),
+                          closing
+                        ]);
                   }
                   return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: opening),
-                      const SizedBox(width: 12),
-                      Expanded(child: closing),
-                    ],
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: 11),
-            _InfoLine(
-              icon: Icons.engineering_outlined,
-              text: tender.workType.isEmpty
-                  ? 'Electrical/Mechanical'
-                  : tender.workType,
-            ),
-            if (tender.location.isNotEmpty || tender.region.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              _InfoLine(
-                icon: Icons.location_on_outlined,
-                text: tender.location.isNotEmpty
-                    ? tender.location
-                    : tender.region,
-              ),
-            ],
-            InkWell(
-              onTap: busy ? null : onEdit,
-              borderRadius: BorderRadius.circular(8),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Row(
-                  children: [
-                    Icon(Icons.near_me_outlined, size: 17, color: muted),
-                    const SizedBox(width: 7),
-                    Expanded(
-                      child: Text(
-                        '${tender.cbdName}: ${tender.distanceDisplay}',
-                        style: TextStyle(fontSize: 12, color: muted),
-                      ),
-                    ),
-                    Icon(Icons.edit_outlined, size: 15, color: muted),
-                  ],
-                ),
-              ),
-            ),
-            InkWell(
-              onTap: busy ? null : onEdit,
-              borderRadius: BorderRadius.circular(8),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Text(
-                      'Fit with',
-                      style: TextStyle(
-                        color: muted,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: tender.fitFor.isEmpty
-                            ? [
-                                _Pill(
-                                  label: '+ Set fit',
-                                  color: const Color(0xFFF5F6F4),
-                                  foreground: muted,
-                                ),
-                              ]
-                            : tender.fitFor
-                                .map(
-                                  (fit) => _Pill(
-                                    label: fit,
-                                    color: const Color(0xFFFFF5DD),
-                                    foreground: const Color(0xFF85631A),
-                                  ),
-                                )
-                                .toList(),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            if (favoriteTab) ...[
-              const SizedBox(height: 10),
-              Material(
-                color: const Color(0xFFF0F5F1),
-                borderRadius: BorderRadius.circular(10),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(10),
-                  onTap: busy ? null : onEdit,
-                  child: Padding(
-                    padding: const EdgeInsets.all(11),
-                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          Icons.person_outline,
-                          size: 20,
-                          color: theme.colorScheme.primary,
-                        ),
-                        const SizedBox(width: 9),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Assigned person',
-                                style: TextStyle(color: muted, fontSize: 10),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                tender.assignedPerson?.trim().isNotEmpty == true
-                                    ? tender.assignedPerson!
-                                    : 'Add a person',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: theme.colorScheme.primary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Icon(
-                          Icons.edit_outlined,
-                          size: 16,
-                          color: theme.colorScheme.primary,
-                        ),
-                      ],
-                    ),
-                  ),
+                        Expanded(child: opening),
+                        const SizedBox(width: 10),
+                        Expanded(child: closing)
+                      ]);
+                }),
+              ),
+              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: Text(
+                  tender.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      height: 1.28),
                 ),
               ),
-            ],
-            const SizedBox(height: 9),
-            const Divider(height: 1),
-            Wrap(
-              spacing: 5,
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                TextButton.icon(
-                  onPressed: onOpen,
-                  icon: const Icon(Icons.article_outlined, size: 17),
-                  label: const Text('Details'),
-                ),
-                TextButton(
-                  onPressed: busy ? null : onEdit,
-                  child: const Text('Edit'),
-                ),
-                TextButton.icon(
-                  onPressed: busy ? null : onFavorite,
-                  icon: busy
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Icon(
-                          favoriteTab
-                              ? Icons.remove_circle_outline
-                              : tender.isFavorite
-                                  ? Icons.star_rounded
-                                  : Icons.star_outline_rounded,
-                          size: 20,
-                        ),
-                  label: Text(
-                    favoriteTab
-                        ? 'Discard'
-                        : tender.isFavorite
-                            ? 'Favorited'
-                            : 'Favorite',
-                  ),
-                ),
+              if (tender.agency.isNotEmpty) ...[
+                const SizedBox(height: 3),
+                Text(tender.agency,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11.5, color: muted)),
               ],
-            ),
-          ],
+              const SizedBox(height: 10),
+              Wrap(spacing: 20, runSpacing: 4, children: [
+                if (tender.workType.isNotEmpty)
+                  _Meta(
+                      icon: Icons.engineering_outlined, text: tender.workType),
+                if (location.isNotEmpty)
+                  _Meta(icon: Icons.location_on_outlined, text: location),
+              ]),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: Wrap(
+                        spacing: 5,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          _Meta(
+                              icon: Icons.near_me_outlined,
+                              text:
+                                  '${tender.cbdName}: ${tender.distanceDisplay}'),
+                          if (tender.fitFor.isEmpty)
+                            const _Tag('Fit: not set',
+                                foreground: Color(0xFF65786D))
+                          else
+                            ...tender.fitFor.map((fit) => _Tag(fit,
+                                foreground: const Color(0xFF126457),
+                                background: const Color(0xFFE7F0EB))),
+                        ]),
+                  ),
+                  Icon(Icons.chevron_right_rounded, size: 19, color: primary),
+                ],
+              ),
+              if (favoriteTab) ...[
+                const SizedBox(height: 5),
+                _Meta(
+                    icon: Icons.person_outline,
+                    text:
+                        'Assigned: ${tender.assignedPerson?.trim().isNotEmpty == true ? tender.assignedPerson! : 'Not assigned'}'),
+              ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _DateField extends StatelessWidget {
-  const _DateField({
-    required this.label,
-    required this.value,
-    required this.icon,
-    this.secondary,
-  });
-  final String label;
-  final String value;
-  final String? secondary;
-  final IconData icon;
-
+class _CompactDate extends StatelessWidget {
+  const _CompactDate(
+      {required this.label, required this.value, this.time, this.accent});
+  final String label, value;
+  final String? time;
+  final Color? accent;
   @override
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, size: 14, color: const Color(0xFF6A7D72)),
-              const SizedBox(width: 5),
-              Expanded(
-                child: Text(
-                  label,
-                  style:
-                      const TextStyle(fontSize: 10.5, color: Color(0xFF6A7D72)),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 5),
-          Text(
-            value,
-            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
-          ),
-          if (secondary != null) ...[
-            const SizedBox(height: 2),
-            Text(
-              secondary!,
-              style: const TextStyle(fontSize: 10.5, color: Color(0xFF6A7D72)),
-            ),
-          ],
+          Text(label,
+              style: TextStyle(
+                  fontSize: 10, color: accent ?? const Color(0xFF687C70))),
+          const SizedBox(height: 2),
+          Text(value,
+              style: TextStyle(
+                  fontSize: 12, fontWeight: FontWeight.w700, color: accent)),
+          if (time != null)
+            Text(time!,
+                style: TextStyle(
+                    fontSize: 10, color: accent ?? const Color(0xFF687C70))),
         ],
       );
 }
 
-class _InfoLine extends StatelessWidget {
-  const _InfoLine({required this.icon, required this.text});
+class _Tag extends StatelessWidget {
+  const _Tag(this.text,
+      {required this.foreground, this.background = const Color(0xFFF1F4F2)});
+  final String text;
+  final Color foreground, background;
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+        decoration: BoxDecoration(
+            color: background, borderRadius: BorderRadius.circular(5)),
+        child: Text(text,
+            style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+                color: foreground)),
+      );
+}
+
+class _Meta extends StatelessWidget {
+  const _Meta({required this.icon, required this.text});
+
   final IconData icon;
   final String text;
 
   @override
-  Widget build(BuildContext context) => Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 17, color: const Color(0xFF66786D)),
-          const SizedBox(width: 7),
-          Expanded(
-            child: Text(
-              text,
-              style: const TextStyle(
-                fontSize: 12,
-                height: 1.4,
-                color: Color(0xFF66786D),
-              ),
+  Widget build(BuildContext context) => Text.rich(
+        TextSpan(children: [
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Icon(
+              icon,
+              size: 14,
+              color: const Color(0xFF687C70),
             ),
           ),
-        ],
-      );
-}
-
-class _Pill extends StatelessWidget {
-  const _Pill({
-    required this.label,
-    required this.color,
-    required this.foreground,
-  });
-  final String label;
-  final Color color;
-  final Color foreground;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: foreground,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
+          const WidgetSpan(
+            child: SizedBox(width: 8),
           ),
+          TextSpan(text: text),
+        ]),
+        style: const TextStyle(
+          fontSize: 11,
+          color: Color(0xFF586E62),
+          height: 1.3,
         ),
       );
 }
