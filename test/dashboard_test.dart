@@ -216,14 +216,14 @@ void main() {
     },
   );
 
-  testWidgets('about demo replaces connection settings and reset needs a tap', (
+  testWidgets('about Tender Mate replaces connection settings and reset needs a tap', (
     tester,
   ) async {
     final repository = _TestRepository(favorite: true);
     await _mount(tester, repository);
-    await tester.tap(find.byTooltip('About demo'));
+    await tester.tap(find.byTooltip('About Tender Mate'));
     await tester.pumpAndSettle();
-    expect(find.text('About demo'), findsOneWidget);
+    expect(find.text('About Tender Mate'), findsOneWidget);
     expect(find.text('Backend URL'), findsNothing);
     expect(find.text('Access key (optional)'), findsNothing);
     await tester.ensureVisible(find.text('Reset demo data'));

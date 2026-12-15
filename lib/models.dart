@@ -121,7 +121,7 @@ class Tender {
   String get openingDateLabel => hasReleaseDate ? 'Released' : 'Added';
   String get openingDateDisplay => hasReleaseDate
       ? formatDate(releaseDate)
-      : formatDate(addedAt, acst: true);
+      : formatTenderDate(addedAt, source: source);
   String get distanceDisplay => distanceKm == null
       ? 'Not set'
       : '${distanceKm == distanceKm!.roundToDouble() ? distanceKm!.toStringAsFixed(0) : distanceKm!.toStringAsFixed(1)} km';
@@ -314,3 +314,36 @@ String formatAcstTime(DateTime? value) {
 String formatAcstDateTime(DateTime? value) => value == null
     ? 'Not available'
     : '${formatDate(value, acst: true)} · ${formatAcstTime(value)}';
+
+// Use Darwin time for NT. Display VendorPanel timestamps explicitly in UTC
+// rather than assuming every Australian tender closes in the same time zone.
+String formatTenderDate(DateTime? value, {required String source}) =>
+    formatDate(value?.toUtc(), acst: source == 'NT');
+
+// String formatTenderTime(DateTime? value, {required String source}) {
+//   if (source == 'NT') return formatAcstTime(value);
+//   if (value == null) return 'Time not available';
+//   final date = value.toUtc();
+//   final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
+//   return '$hour:${date.minute.toString().padLeft(2, '0')} ${date.hour < 12 ? 'am' : 'pm'} UTC';
+// }
+
+String formatTenderDateTime(DateTime? value, {required String source}) => value ==
+        null
+    ? 'Not available'
+    : '${formatTenderDate(value, source: source)} · ${formatTenderTime(value, source: source)}';
+
+String formatTenderTime(DateTime? value, {required String source}) {
+  if (value == null) return 'Not available';
+
+  if (source.trim().toUpperCase() == 'NT') {
+    return formatAcstTime(value);
+  }
+
+  final utc = value.toUtc();
+  final hour = utc.hour % 12 == 0 ? 12 : utc.hour % 12;
+  final minute = utc.minute.toString().padLeft(2, '0');
+  final period = utc.hour >= 12 ? 'pm' : 'am';
+
+  return '$hour:$minute $period UTC';
+}

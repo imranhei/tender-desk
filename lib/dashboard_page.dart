@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'models.dart';
+import 'nt_tender_repository.dart';
 import 'sheets.dart';
 import 'tender_card.dart';
 import 'tender_repository.dart';
@@ -27,7 +28,7 @@ class _TenderDashboardState extends State<TenderDashboard>
   DashboardSummary? _summary;
   List<Tender> _items = [];
   String _query = '';
-  String _fit = '';
+  String _website = '';
   int _page = 1;
   int _total = 0;
   int _listSequence = 0;
@@ -35,7 +36,6 @@ class _TenderDashboardState extends State<TenderDashboard>
   bool _hasMore = false;
   bool _loading = true;
   bool _loadingMore = false;
-  bool _resetting = false;
   String? _listError;
   String? _pageError;
   String? _summaryError;
@@ -44,7 +44,7 @@ class _TenderDashboardState extends State<TenderDashboard>
   @override
   void initState() {
     super.initState();
-    _repository = widget.repository ?? DemoTenderRepository();
+    _repository = widget.repository ?? NtTenderRepository();
     WidgetsBinding.instance.addObserver(this);
     _scroll.addListener(_onScroll);
     unawaited(_refresh());
@@ -77,7 +77,17 @@ class _TenderDashboardState extends State<TenderDashboard>
 
   Future<void> _refresh() async {
     _searchTimer?.cancel();
-    await Future.wait([_loadPage(reset: true), _readSummary()]);
+
+    final repository = _repository;
+
+    if (repository is NtTenderRepository) {
+      repository.invalidate();
+    }
+
+    await Future.wait([
+      _loadPage(reset: true),
+      _readSummary(),
+    ]);
   }
 
   Future<void> _loadPage({required bool reset}) async {
@@ -87,7 +97,7 @@ class _TenderDashboardState extends State<TenderDashboard>
     final nextPage = reset ? 1 : _page + 1;
     final selectedTab = _tab;
     final query = _query;
-    final fit = _fit;
+    final website = _website;
     setState(() {
       if (reset) {
         _loading = true;
@@ -99,12 +109,19 @@ class _TenderDashboardState extends State<TenderDashboard>
       _pageError = null;
     });
     try {
-      final result = await _repository.tenders(
-        tab: selectedTab,
-        query: query,
-        fitFor: fit,
-        page: nextPage,
-      );
+      final repository = _repository;
+      final result = repository is NtTenderRepository
+          ? await repository.tenders(
+              tab: selectedTab,
+              query: query,
+              website: website,
+              page: nextPage,
+            )
+          : await repository.tenders(
+              tab: selectedTab,
+              query: query,
+              page: nextPage,
+            );
       if (!mounted || sequence != _listSequence) return;
       setState(() {
         if (reset) {
@@ -142,7 +159,10 @@ class _TenderDashboardState extends State<TenderDashboard>
   Future<void> _readSummary() async {
     final sequence = ++_summarySequence;
     try {
-      final result = await _repository.dashboard();
+      final repository = _repository;
+      final result = repository is NtTenderRepository
+          ? await repository.dashboardForWebsite(_website)
+          : await repository.dashboard();
       if (!mounted || sequence != _summarySequence) return;
       setState(() {
         _summary = result;
@@ -181,12 +201,29 @@ class _TenderDashboardState extends State<TenderDashboard>
     });
   }
 
-  void _changeFit(String value) {
-    if (value == _fit) return;
+  void _changeWebsite(String value) {
+    if (value == _website) return;
     _searchTimer?.cancel();
-    setState(() => _fit = value);
+    setState(() {
+      _website = value;
+      _items = [];
+      _total = 0;
+      _hasMore = false;
+      _summary = null;
+    });
     if (_scroll.hasClients) _scroll.jumpTo(0);
     unawaited(_loadPage(reset: true));
+    unawaited(_readSummary());
+  }
+
+  List<String> get _websiteOptions {
+    final repository = _repository;
+    return <String>{
+      if (repository is NtTenderRepository)
+        ...repository.websiteOptions
+      else ...['NT', 'VendorPanel'],
+      if (_website.isNotEmpty) _website,
+    }.toList();
   }
 
   Future<Tender> _saveTender(
@@ -203,7 +240,7 @@ class _TenderDashboardState extends State<TenderDashboard>
       var reloadPage = false;
       setState(() {
         final exclude = (_tab == TenderTab.favorite && !updated.isFavorite) ||
-            (_fit.isNotEmpty && !updated.fitFor.contains(_fit));
+            (_website.isNotEmpty && updated.source != _website);
         if (exclude && _items.any((item) => item.id == updated.id)) {
           reloadPage = _hasMore;
           _items = _items.where((item) => item.id != updated.id).toList();
@@ -241,57 +278,6 @@ class _TenderDashboardState extends State<TenderDashboard>
     }
   }
 
-  Future<void> _resetDemoData() async {
-    if (_resetting) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Reset demo data?'),
-        content: const Text(
-          'This clears your demo favorites, assignments and edits, then restores '
-          'the sample tenders with fresh dates. Other app data is not changed.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Reset'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    setState(() => _resetting = true);
-    _searchTimer?.cancel();
-    _listSequence++;
-    _summarySequence++;
-    try {
-      await _repository.resetDemoData();
-      if (!mounted) return;
-      _search.clear();
-      setState(() {
-        _tab = TenderTab.opening;
-        _query = '';
-        _fit = '';
-        _items = [];
-        _total = 0;
-        _hasMore = false;
-      });
-      if (_scroll.hasClients) _scroll.jumpTo(0);
-      await _refresh();
-      if (mounted) {
-        _snack('Sample tenders restored. Your demo edits were cleared.');
-      }
-    } catch (error) {
-      if (mounted) _snack(error.toString());
-    } finally {
-      if (mounted) setState(() => _resetting = false);
-    }
-  }
-
   void _snack(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -299,129 +285,45 @@ class _TenderDashboardState extends State<TenderDashboard>
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  void _showDemoInfo() {
-    showModalBottomSheet<void>(
+  void _showInfo() {
+    showAboutDialog(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetContext) => SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'About demo',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Close about demo',
-                    onPressed: () => Navigator.pop(sheetContext),
-                    icon: const Icon(Icons.close),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'These are fictional NT tenders for testing the interface. '
-                'No API, account or backend connection is needed.',
-                style: TextStyle(fontSize: 15, height: 1.5),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Try Opening, Favorite and Closing Soon. Edit company fit and '
-                'distance, then assign a person to any favorite. Discard removes '
-                'a favorite from your shortlist; it keeps the sample tender.',
-                style: TextStyle(height: 1.5),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Your edits are saved on this device and remain after restarting. '
-                'Refresh reloads those local records. Closing Soon shows open '
-                'tenders due within 3 days. NT deadlines use ACST.',
-                style: TextStyle(height: 1.5),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Daily collection, SQL storage and 10-day automatic deletion '
-                'are deferred until you connect your future backend. '
-                'Reset the demo to restore its examples and dates.',
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.5,
-                  color: Color(0xFF687C70),
-                ),
-              ),
-              if (_summaryError != null) ...[
-                const SizedBox(height: 16),
-                Text(
-                  _summaryError!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ],
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: _resetting
-                      ? null
-                      : () {
-                          Navigator.pop(sheetContext);
-                          unawaited(_resetDemoData());
-                        },
-                  icon: const Icon(Icons.restart_alt_rounded),
-                  label: const Text('Reset demo data'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+      applicationName: 'Tender Mate',
+      children: [
+        const Text(
+            'Tenders from all connected websites are retrieved from the TenderAI backend.'),
+        const SizedBox(height: 12),
+        const Text(
+            'Favorites, assignments, company fit and distance are currently saved on this device. Closing Soon shows open tenders due within three days.'),
+        if (_summaryError != null) ...[
+          const SizedBox(height: 12),
+          Text(_summaryError!),
+        ],
+      ],
     );
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
-          title: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Tender Desk',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 23),
-              ),
-              Text(
-                'UI demo',
-                style: TextStyle(fontSize: 10, color: Color(0xFF687C70)),
-              ),
-            ],
+          toolbarHeight: 48,
+          titleSpacing: 16,
+          title: const Text(
+            'Tender Mate',
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 21),
           ),
           actions: [
             IconButton(
-              tooltip: 'Refresh demo list',
-              onPressed: _loading || _resetting ? null : _refresh,
-              icon: const Icon(Icons.refresh_rounded),
+              tooltip: 'Refresh tenders',
+              onPressed: _loading ? null : _refresh,
+              icon: const Icon(Icons.refresh_rounded, size: 21),
             ),
             IconButton(
-              tooltip: 'About demo',
-              onPressed: _showDemoInfo,
-              icon: const Icon(Icons.info_outline_rounded),
+              tooltip: 'About Tender Mate',
+              onPressed: _showInfo,
+              icon: const Icon(Icons.info_outline_rounded, size: 21),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 4),
           ],
         ),
         body: SafeArea(
@@ -429,165 +331,183 @@ class _TenderDashboardState extends State<TenderDashboard>
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 820),
-              child: LayoutBuilder(
-                builder: (context, constraints) => Column(
-                  children: [
-                    if (constraints.maxHeight > 480)
-                      _SummaryHeader(
-                        hasError: _summaryError != null,
-                        onTap: _showDemoInfo,
-                      ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE9EFEB),
-                          borderRadius: BorderRadius.circular(15),
-                        ),
-                        padding: const EdgeInsets.all(4),
-                        child: Row(
-                          children: TenderTab.values
-                              .map(
-                                (tab) => Expanded(
-                                  child: _DashboardTab(
-                                    label: tab.label,
-                                    count: _summary?.countFor(tab),
-                                    selected: tab == _tab,
-                                    onTap: () => _changeTab(tab),
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                        ),
-                      ),
+              child: Column(
+                children: [
+                  _buildTabs(),
+                  _buildSearchBar(),
+                  SizedBox(
+                    height: 2,
+                    child: _loading && _items.isNotEmpty
+                        ? const LinearProgressIndicator(minHeight: 2)
+                        : null,
+                  ),
+                  Expanded(
+                    child: RefreshIndicator(
+                      onRefresh: _refresh,
+                      child: _buildList(),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _search,
-                              onChanged: _changeSearch,
-                              onSubmitted: (_) {
-                                _searchTimer?.cancel();
-                                unawaited(_loadPage(reset: true));
-                              },
-                              textInputAction: TextInputAction.search,
-                              decoration: InputDecoration(
-                                isDense: true,
-                                hintText: 'Search title, reference, location…',
-                                prefixIcon: const Icon(
-                                  Icons.search_rounded,
-                                  size: 22,
-                                ),
-                                suffixIcon: _search.text.isEmpty
-                                    ? null
-                                    : IconButton(
-                                        tooltip: 'Clear search',
-                                        onPressed: () {
-                                          _search.clear();
-                                          _changeSearch('');
-                                        },
-                                        icon: const Icon(Icons.close, size: 18),
-                                      ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          PopupMenuButton<String>(
-                            tooltip: 'Filter by company fit',
-                            initialValue: _fit,
-                            onSelected: _changeFit,
-                            itemBuilder: (_) => [
-                              const PopupMenuItem(
-                                value: '',
-                                child: Text('All company fits'),
-                              ),
-                              ...companyFits.map(
-                                (fit) =>
-                                    PopupMenuItem(value: fit, child: Text(fit)),
-                              ),
-                            ],
-                            child: Container(
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                color: _fit.isEmpty
-                                    ? Colors.white
-                                    : const Color(0xFFFFF1D0),
-                                borderRadius: BorderRadius.circular(12),
-                                border:
-                                    Border.all(color: const Color(0xFFDCE6E1)),
-                              ),
-                              child: Icon(
-                                Icons.tune_rounded,
-                                color: _fit.isEmpty
-                                    ? const Color(0xFF51685B)
-                                    : const Color(0xFF8A6720),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              _loading && _items.isEmpty
-                                  ? 'Loading opportunities…'
-                                  : '$_total ${_total == 1 ? 'opportunity' : 'opportunities'}${_fit.isEmpty ? '' : ' · $_fit'}',
-                              style: const TextStyle(
-                                color: Color(0xFF6D7E73),
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                          if (_fit.isNotEmpty)
-                            InkWell(
-                              onTap: () => _changeFit(''),
-                              child: const Padding(
-                                padding: EdgeInsets.all(4),
-                                child: Text(
-                                  'Clear filter',
-                                  style: TextStyle(fontSize: 12),
-                                ),
-                              ),
-                            )
-                          else
-                            Text(
-                              _tab == TenderTab.closingSoon
-                                  ? 'Next ${_summary?.closingSoonDays ?? 3} days'
-                                  : _tab == TenderTab.favorite
-                                      ? 'Saved on this device'
-                                      : 'Newest first',
-                              style: const TextStyle(
-                                color: Color(0xFF819086),
-                                fontSize: 11,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    SizedBox(
-                      height: 2,
-                      child: _loading && _items.isNotEmpty
-                          ? const LinearProgressIndicator(minHeight: 2)
-                          : null,
-                    ),
-                    Expanded(
-                      child: RefreshIndicator(
-                        onRefresh: _refresh,
-                        child: _buildList(),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
+        ),
+      );
+
+  Widget _buildTabs() => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 2, 12, 5),
+        child: Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            color: const Color(0xFFE9EFEB),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            children: TenderTab.values
+                .map(
+                  (tab) => Expanded(
+                    child: _DashboardTab(
+                      label: tab.label,
+                      count: _summary?.countFor(tab),
+                      selected: tab == _tab,
+                      onTap: () => _changeTab(tab),
+                    ),
+                  ),
+                )
+                .toList(),
+          ),
+        ),
+      );
+
+  Widget _buildSearchBar() => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+        child: Container(
+          height: 46,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: const Color(0xFFDCE6E1)),
+          ),
+          child: Row(
+            children: [
+              const SizedBox(width: 13),
+              const Icon(Icons.search_rounded,
+                  size: 21, color: Color(0xFF61766B)),
+              const SizedBox(width: 9),
+              Expanded(
+                child: TextField(
+                  controller: _search,
+                  onChanged: _changeSearch,
+                  onSubmitted: (_) {
+                    _searchTimer?.cancel();
+                    unawaited(_loadPage(reset: true));
+                  },
+                  textInputAction: TextInputAction.search,
+                  textAlignVertical: TextAlignVertical.center,
+                  style: const TextStyle(fontSize: 14),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    hintText: 'Search tenders...',
+                    hintStyle:
+                        TextStyle(fontSize: 13, color: Color(0xFF74857A)),
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+              ),
+              if (_search.text.isNotEmpty)
+                IconButton(
+                  tooltip: 'Clear search',
+                  onPressed: () {
+                    _search.clear();
+                    _changeSearch('');
+                  },
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  padding: EdgeInsets.zero,
+                  constraints:
+                      const BoxConstraints.tightFor(width: 38, height: 44),
+                ),
+              Container(width: 1, height: 23, color: const Color(0xFFE0E9E4)),
+              PopupMenuButton<String>(
+                tooltip: 'Filter by website',
+                initialValue: _website,
+                onSelected: _changeWebsite,
+                itemBuilder: (_) => [
+                  const PopupMenuItem(
+                    value: '',
+                    child: Text('All websites'),
+                  ),
+                  ..._websiteOptions.map(
+                    (website) =>
+                        PopupMenuItem(value: website, child: Text(website)),
+                  ),
+                ],
+                child: SizedBox(
+                  width: 46,
+                  height: 44,
+                  child: Center(
+                    child: Container(
+                      padding: const EdgeInsets.all(5),
+                      decoration: BoxDecoration(
+                        color: _website.isEmpty
+                            ? Colors.transparent
+                            : const Color(0xFFDDECE4),
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: Icon(
+                        Icons.tune_rounded,
+                        size: 20,
+                        color: _website.isEmpty
+                            ? const Color(0xFF51685B)
+                            : const Color(0xFF145E52),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 3),
+            ],
+          ),
+        ),
+      );
+
+  // This row is part of the scrolling list, not the fixed header.
+  Widget _buildListMeta() => Padding(
+        padding: const EdgeInsets.fromLTRB(2, 2, 2, 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                _loading && _items.isEmpty
+                    ? 'Loading opportunities…'
+                    : '$_total ${_total == 1 ? 'opportunity' : 'opportunities'}${_website.isEmpty ? '' : ' · $_website'}',
+                style: const TextStyle(color: Color(0xFF6D7E73), fontSize: 12),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (_website.isNotEmpty)
+              InkWell(
+                onTap: () => _changeWebsite(''),
+                child: const Padding(
+                  padding: EdgeInsets.all(4),
+                  child: Text('Clear filter', style: TextStyle(fontSize: 12)),
+                ),
+              )
+            else
+              Text(
+                _tab == TenderTab.closingSoon
+                    ? 'Next ${_summary?.closingSoonDays ?? 3} days'
+                    : _tab == TenderTab.favorite
+                        ? 'Saved on this device'
+                        : 'Newest first',
+                style: const TextStyle(color: Color(0xFF819086), fontSize: 11),
+              ),
+          ],
         ),
       );
 
@@ -595,8 +515,10 @@ class _TenderDashboardState extends State<TenderDashboard>
     if (_items.isEmpty) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(22),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         children: [
+          _buildListMeta(),
           if (_loading)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 70),
@@ -605,55 +527,54 @@ class _TenderDashboardState extends State<TenderDashboard>
           else if (_listError != null)
             _EmptyState(
               icon: Icons.info_outline,
-              title: 'Couldn’t load demo data',
+              title: 'Couldn’t load tenders',
               message: _listError!,
               primaryLabel: 'Try again',
               onPrimary: _refresh,
-              secondaryLabel: 'About demo',
-              onSecondary: _showDemoInfo,
             )
           else
             _EmptyState(
-              icon: _query.isNotEmpty || _fit.isNotEmpty
+              icon: _query.isNotEmpty || _website.isNotEmpty
                   ? Icons.search_off_outlined
                   : _tab == TenderTab.favorite
                       ? Icons.star_outline_rounded
                       : _tab == TenderTab.closingSoon
                           ? Icons.event_available_outlined
                           : Icons.inbox_outlined,
-              title: _query.isNotEmpty || _fit.isNotEmpty
+              title: _query.isNotEmpty || _website.isNotEmpty
                   ? 'No matching opportunities'
                   : _tab == TenderTab.favorite
                       ? 'Your shortlist starts here'
                       : _tab == TenderTab.closingSoon
                           ? 'No deadlines coming up'
                           : 'Ready for new opportunities',
-              message: _query.isNotEmpty || _fit.isNotEmpty
-                  ? 'Try another search or clear the company filter.'
+              message: _query.isNotEmpty || _website.isNotEmpty
+                  ? 'Try another search or clear the website filter.'
                   : _tab == TenderTab.favorite
                       ? 'Add a tender to Favorite from Opening, then assign a person to follow it up.'
                       : _tab == TenderTab.closingSoon
                           ? 'No open tenders close in the next ${_summary?.closingSoonDays ?? 3} days.'
-                          : 'Reset the sample tenders to keep exploring the interface.',
-              primaryLabel: _query.isNotEmpty || _fit.isNotEmpty
+                          : 'No current tenders are available. Refresh to check for new opportunities.',
+              primaryLabel: _query.isNotEmpty || _website.isNotEmpty
                   ? 'Clear filters'
                   : _tab == TenderTab.favorite
                       ? 'Browse Opening'
-                      : 'Reset demo data',
-              onPrimary: _query.isNotEmpty || _fit.isNotEmpty
+                      : 'Refresh tenders',
+              onPrimary: _query.isNotEmpty || _website.isNotEmpty
                   ? () {
                       _search.clear();
                       setState(() {
                         _query = '';
-                        _fit = '';
                       });
-                      unawaited(_loadPage(reset: true));
+                      if (_website.isNotEmpty) {
+                        _changeWebsite('');
+                      } else {
+                        unawaited(_loadPage(reset: true));
+                      }
                     }
                   : _tab == TenderTab.favorite
                       ? () => _changeTab(TenderTab.opening)
-                      : _resetting
-                          ? null
-                          : _resetDemoData,
+                      : _refresh,
             ),
         ],
       );
@@ -661,22 +582,30 @@ class _TenderDashboardState extends State<TenderDashboard>
     return ListView.builder(
       controller: _scroll,
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       itemCount: _items.length + 2,
       itemBuilder: (context, index) {
         if (index == 0) {
-          if (_listError == null) return const SizedBox.shrink();
-          return Container(
-            margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFF1D9),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              'Showing the last loaded list. $_listError',
-              style: const TextStyle(fontSize: 12, color: Color(0xFF795B23)),
-            ),
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildListMeta(),
+              if (_listError != null)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF1D9),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    'Showing the last loaded list. $_listError',
+                    style:
+                        const TextStyle(fontSize: 12, color: Color(0xFF795B23)),
+                  ),
+                ),
+            ],
           );
         }
         if (index == _items.length + 1) {
@@ -706,7 +635,7 @@ class _TenderDashboardState extends State<TenderDashboard>
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
             child: Text(
-              '${_items.length} demo tenders shown',
+              '${_items.length} tenders shown',
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 11, color: Color(0xFF87968D)),
             ),
@@ -718,102 +647,27 @@ class _TenderDashboardState extends State<TenderDashboard>
           tender: tender,
           favoriteTab: _tab == TenderTab.favorite,
           busy: _busyIds.contains(tender.id),
-          onOpen: () => showTenderDetails(context, tender, _saveTender),
+          onOpen: () async {
+            try {
+              final details = await _repository.tender(tender.id);
+
+              if (!mounted) return;
+
+              await showTenderDetails(
+                context,
+                details,
+                _saveTender,
+              );
+            } catch (e) {
+              if (mounted) _snack(e.toString());
+            }
+          },
           onEdit: () => showTenderEditor(context, tender, _saveTender),
           onFavorite: () => _favorite(tender),
         );
       },
     );
   }
-}
-
-class _SummaryHeader extends StatelessWidget {
-  const _SummaryHeader({required this.hasError, required this.onTap});
-  final bool hasError;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-        decoration: BoxDecoration(
-          color: const Color(0xFF184E40),
-          borderRadius: BorderRadius.circular(18),
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(17, 15, 15, 13),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'NORTHERN TERRITORY · UI DEMO',
-                    style: TextStyle(
-                      color: Color(0xFFCBE0CC),
-                      fontSize: 10,
-                      letterSpacing: 1.3,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'Electrical & mechanical',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Icon(
-                        Icons.science_outlined,
-                        size: 17,
-                        color: Color(0xFFE8D29A),
-                      ),
-                      const SizedBox(width: 7),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Sample tenders · on this device',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: Color(0xFFE8D29A),
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              hasError
-                                  ? 'Couldn’t load all counts · Tap for details'
-                                  : 'Explore, edit and build your shortlist',
-                              style: const TextStyle(
-                                fontSize: 10.5,
-                                color: Color(0xFFBDD5C5),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Icon(
-                        Icons.chevron_right,
-                        size: 20,
-                        color: Color(0xFFBDD5C5),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
 }
 
 class _DashboardTab extends StatelessWidget {
@@ -834,39 +688,59 @@ class _DashboardTab extends StatelessWidget {
         selected: selected,
         label: '$label, ${count ?? 'loading'} tenders',
         child: Material(
-          color: selected ? Colors.white : Colors.transparent,
-          borderRadius: BorderRadius.circular(11),
+          color: selected ? const Color(0xFF145E52) : Colors.transparent,
+          borderRadius: BorderRadius.circular(9),
           child: InkWell(
-            borderRadius: BorderRadius.circular(11),
+            borderRadius: BorderRadius.circular(9),
             onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 9),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: selected
-                          ? const Color(0xFF1A5848)
-                          : const Color(0xFF74857A),
+            child: SizedBox(
+              height: 40,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 5),
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          label,
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: selected
+                                ? Colors.white
+                                : const Color(0xFF51685B),
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        Container(
+                          constraints: const BoxConstraints(minWidth: 18),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 5, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? const Color(0xFF39786D)
+                                : const Color(0xFFDCE6E0),
+                            borderRadius: BorderRadius.circular(7),
+                          ),
+                          child: Text(
+                            count?.toString() ?? '—',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: selected
+                                  ? Colors.white
+                                  : const Color(0xFF51685B),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 3),
-                  Text(
-                    count?.toString() ?? '—',
-                    style: TextStyle(
-                      fontSize: 19,
-                      fontWeight: FontWeight.w800,
-                      color: selected
-                          ? const Color(0xFF1A5848)
-                          : const Color(0xFF667D6F),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -881,16 +755,12 @@ class _EmptyState extends StatelessWidget {
     required this.message,
     required this.primaryLabel,
     required this.onPrimary,
-    this.secondaryLabel,
-    this.onSecondary,
   });
   final IconData icon;
   final String title;
   final String message;
   final String primaryLabel;
   final VoidCallback? onPrimary;
-  final String? secondaryLabel;
-  final VoidCallback? onSecondary;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -923,8 +793,6 @@ class _EmptyState extends StatelessWidget {
             ),
             const SizedBox(height: 22),
             FilledButton(onPressed: onPrimary, child: Text(primaryLabel)),
-            if (secondaryLabel != null)
-              TextButton(onPressed: onSecondary, child: Text(secondaryLabel!)),
           ],
         ),
       );

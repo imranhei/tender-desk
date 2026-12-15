@@ -1,4 +1,4 @@
-# Verification — Tender Desk UI Demo
+# Verification — Tender Desk UI Tender Mate
 
 Checked on 14 December 2026 using Flutter **3.50.3 stable** and Dart **3.14.3** in a Linux workspace.
 
