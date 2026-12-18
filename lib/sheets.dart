@@ -46,7 +46,9 @@ class _TenderEditorState extends State<_TenderEditor> {
   void initState() {
     super.initState();
     _distance = TextEditingController(
-      text: widget.tender.distanceKm?.toString() ?? '',
+      text: widget.tender.cbdName == 'Office'
+          ? ''
+          : widget.tender.distanceKm?.toString() ?? '',
     );
     _person = TextEditingController(text: widget.tender.assignedPerson ?? '');
     _fits = Set.of(widget.tender.fitFor);
@@ -71,7 +73,8 @@ class _TenderEditorState extends State<_TenderEditor> {
         !fits.every(original.fitFor.contains)) {
       changes['fit_for'] = fits;
     }
-    if (_distanceValue != original.distanceKm) {
+    if (_distanceValue !=
+        (original.cbdName == 'Office' ? null : original.distanceKm)) {
       changes['distance_km'] = _distanceValue;
     }
     if (original.isFavorite &&
@@ -179,7 +182,7 @@ class _TenderEditorState extends State<_TenderEditor> {
                       decimal: true,
                     ),
                     decoration: InputDecoration(
-                      labelText: 'Distance from ${widget.tender.cbdName}',
+                      labelText: 'Distance from CBD',
                       suffixText: 'km',
                       helperText: 'Manual distance. Leave blank when unknown.',
                       helperMaxLines: 2,
@@ -317,18 +320,21 @@ class _TenderDetailsState extends State<_TenderDetails> {
                 children: [
                   const _SheetHandle(),
                   Row(children: [
-                    Container(
+                    Flexible(
+                        child: Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
                           color: const Color(0xFFE7F0EB),
                           borderRadius: BorderRadius.circular(6)),
                       child: Text(t.source,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               color: primary,
                               fontSize: 11,
                               fontWeight: FontWeight.w700)),
-                    ),
+                    )),
                     const SizedBox(width: 8),
                     Expanded(
                         child: Text(
@@ -370,15 +376,19 @@ class _TenderDetailsState extends State<_TenderDetails> {
                             t.openingDateDisplay,
                             prominent: true),
                         right: _DetailField(
-                            'Closing', formatTenderDateTime(t.closingAt, source: t.source),
+                            'Closing',
+                            t.closingAt == null
+                                ? formatDate(t.closingDate)
+                                : formatTenderDateTime(t.closingAt,
+                                    source: t.source),
                             prominent: true),
                       ),
                       const Divider(height: 14),
                       _FieldPair(
                         left: _DetailField(
                             'Release date', formatDate(t.releaseDate)),
-                        right: _DetailField(
-                            'Added to database', formatTenderDateTime(t.addedAt, source: t.source)),
+                        right: _DetailField('Added to database',
+                            formatTenderDateTime(t.addedAt, source: t.source)),
                       ),
                     ],
                   ),
@@ -403,7 +413,7 @@ class _TenderDetailsState extends State<_TenderDetails> {
                     children: [
                       _FieldPair(
                         left: _DetailField('Distance from ${t.cbdName}',
-                            '${t.distanceDisplay}${t.distanceKm == null ? '' : ' · ${t.distanceMethod ?? 'manual'}'}'),
+                            '${t.distanceDisplay}${t.distanceKm == null ? '' : ' · ${t.distanceMethod ?? 'office reference'}'}'),
                         right: _DetailField('Fit with',
                             t.fitFor.isEmpty ? 'Not set' : t.fitFor.join(', ')),
                       ),

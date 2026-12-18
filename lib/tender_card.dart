@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import 'models.dart';
@@ -55,8 +56,13 @@ class TenderCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  _Tag(tender.source.isEmpty ? 'NT' : tender.source,
-                      foreground: primary, background: const Color(0xFFE7F0EB)),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                        maxWidth: MediaQuery.sizeOf(context).width * .29),
+                    child: _Tag(tender.source.isEmpty ? 'NT' : tender.source,
+                        foreground: primary,
+                        background: const Color(0xFFE7F0EB)),
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -116,7 +122,9 @@ class TenderCard extends StatelessWidget {
                   final closing = _CompactDate(
                     label: 'Closing',
                     value: close == null
-                        ? 'Not published'
+                        ? (tender.closingDate == null
+                            ? 'Not published'
+                            : formatDate(tender.closingDate))
                         : formatTenderDate(close, source: tender.source),
                     time: close == null
                         ? null
@@ -246,6 +254,8 @@ class _Tag extends StatelessWidget {
         decoration: BoxDecoration(
             color: background, borderRadius: BorderRadius.circular(5)),
         child: Text(text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w600,

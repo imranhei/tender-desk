@@ -1,0 +1,4 @@
+# The API allows this exact origin for local Flutter Web development.
+server:
+  host: localhost
+  port: 5173

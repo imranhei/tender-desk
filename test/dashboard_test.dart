@@ -13,7 +13,6 @@ class _TestRepository implements TenderRepository {
       : record = exampleTender(favorite: favorite)..['source_url'] = '';
 
   Map<String, dynamic> record;
-  int resetCount = 0;
   final requestedTabs = <TenderTab>[];
 
   @override
@@ -50,12 +49,6 @@ class _TestRepository implements TenderRepository {
   Future<Tender> update(int id, Map<String, dynamic> changes) async {
     record.addAll(changes);
     return Tender.fromJson(record);
-  }
-
-  @override
-  Future<void> resetDemoData() async {
-    resetCount++;
-    record = exampleTender()..['source_url'] = '';
   }
 
   @override
@@ -131,9 +124,9 @@ void main() {
     await _mount(tester, repository);
     await tester.tap(find.text('Favorite').first);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Discard').first);
+    await tester.ensureVisible(find.byTooltip('Discard').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Discard').first);
+    await tester.tap(find.byTooltip('Discard').first);
     await tester.pumpAndSettle();
     expect(repository.records.first['is_favorite'], isFalse);
     await tester.scrollUntilVisible(
@@ -150,7 +143,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('dashboard loads three tabs and clearly identifies sample data', (
+  testWidgets('dashboard loads all three tabs without demo controls', (
     tester,
   ) async {
     await _mount(tester, _TestRepository());
@@ -160,9 +153,10 @@ void main() {
     expect(find.text('Example switchboard maintenance'), findsOneWidget);
     expect(find.text('Opening · released'), findsOneWidget);
     expect(find.text('14 Dec 2026'), findsOneWidget);
-    expect(find.text('CBD: Not set'), findsOneWidget);
-    expect(find.text('UI demo'), findsOneWidget);
-    expect(find.text('Sample tenders · on this device'), findsOneWidget);
+    expect(find.textContaining('CBD: Not set', findRichText: true),
+        findsOneWidget);
+    expect(find.text('UI demo'), findsNothing);
+    expect(find.text('Sample tenders · on this device'), findsNothing);
     expect(find.byTooltip('Connection settings'), findsNothing);
     expect(find.byTooltip('Collect new tenders'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -173,7 +167,7 @@ void main() {
   ) async {
     final repository = _TestRepository();
     await _mount(tester, repository);
-    final favoriteButton = find.text('Favorite').last;
+    final favoriteButton = find.byTooltip('Add to Favorite').first;
     await tester.ensureVisible(favoriteButton);
     await tester.pumpAndSettle();
     await tester.tap(favoriteButton);
@@ -181,8 +175,9 @@ void main() {
     expect(repository.record['is_favorite'], isTrue);
     await tester.tap(find.text('Favorite').first);
     await tester.pumpAndSettle();
-    expect(find.text('Assigned person'), findsOneWidget);
-    expect(find.text('Discard'), findsOneWidget);
+    expect(
+        find.textContaining('Assigned:', findRichText: true), findsOneWidget);
+    expect(find.byTooltip('Discard'), findsOneWidget);
     expect(repository.requestedTabs, contains(TenderTab.favorite));
     expect(tester.takeException(), isNull);
   });
@@ -194,9 +189,9 @@ void main() {
       await _mount(tester, repository);
       await tester.tap(find.text('Favorite').first);
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Edit').first);
+      await tester.ensureVisible(find.byTooltip('Edit fields').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Edit').first);
+      await tester.tap(find.byTooltip('Edit fields').first);
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).last, 'Ayesha');
       await tester.ensureVisible(find.text('Save changes'));
@@ -204,10 +199,10 @@ void main() {
       await tester.tap(find.text('Save changes'));
       await tester.pumpAndSettle();
       expect(repository.record['assigned_person'], 'Ayesha');
-      expect(find.text('Ayesha'), findsOneWidget);
-      await tester.ensureVisible(find.text('Discard'));
+      expect(find.textContaining('Ayesha', findRichText: true), findsOneWidget);
+      await tester.ensureVisible(find.byTooltip('Discard'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Discard'));
+      await tester.tap(find.byTooltip('Discard'));
       await tester.pumpAndSettle();
       expect(repository.record['is_favorite'], isFalse);
       expect(repository.record['title'], 'Example switchboard maintenance');
@@ -216,40 +211,25 @@ void main() {
     },
   );
 
-  testWidgets('about Tender Mate replaces connection settings and reset needs a tap', (
-    tester,
-  ) async {
-    final repository = _TestRepository(favorite: true);
-    await _mount(tester, repository);
-    await tester.tap(find.byTooltip('About Tender Mate'));
+  testWidgets('search clears and restores results', (tester) async {
+    await _mount(tester, _TestRepository());
+    await tester.enterText(find.byType(TextField), 'no results here');
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
-    expect(find.text('About Tender Mate'), findsOneWidget);
-    expect(find.text('Backend URL'), findsNothing);
-    expect(find.text('Access key (optional)'), findsNothing);
-    await tester.ensureVisible(find.text('Reset demo data'));
+    expect(find.text('No matching opportunities'), findsOneWidget);
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Reset demo data'));
-    await tester.pumpAndSettle();
-    expect(find.text('Reset demo data?'), findsOneWidget);
-    expect(repository.resetCount, 0);
-    await tester.tap(find.text('Reset'));
-    await tester.pumpAndSettle();
-    expect(repository.resetCount, 1);
-    expect(repository.record['is_favorite'], isFalse);
     expect(find.text('Example switchboard maintenance'), findsOneWidget);
-    expect(tester.takeException(), isNull);
+    expect(find.text('Reset demo data'), findsNothing);
   });
 
-  testWidgets('details label the example and have no live website action', (
-    tester,
-  ) async {
+  testWidgets('card opens live detail sheet', (tester) async {
     await _mount(tester, _TestRepository());
-    await tester.ensureVisible(find.text('Details').first);
+    await tester.tap(find.text('Example switchboard maintenance').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Details').first);
-    await tester.pumpAndSettle();
-    expect(find.text('Sample tender · for UI testing only'), findsOneWidget);
-    expect(find.text('Open original tender'), findsNothing);
+    expect(find.text('Key dates'), findsOneWidget);
+    expect(find.text('Sample tender · for UI testing only'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

@@ -5,14 +5,24 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'models.dart';
+import 'published_picker.dart';
+import 'published_filter.dart';
+import 'websites.dart';
+import 'style.dart' show LoadingCenter;
 import 'nt_tender_repository.dart';
 import 'sheets.dart';
 import 'tender_card.dart';
 import 'tender_repository.dart';
 
 class TenderDashboard extends StatefulWidget {
-  const TenderDashboard({super.key, this.repository});
-  final TenderRepository? repository;
+  const TenderDashboard(
+      {super.key,
+      required this.repository,
+      this.directory,
+      this.initialWebsite = 'all'});
+  final TenderRepository repository;
+  final WebsiteDirectory? directory;
+  final String initialWebsite;
 
   @override
   State<TenderDashboard> createState() => _TenderDashboardState();
@@ -25,10 +35,12 @@ class _TenderDashboardState extends State<TenderDashboard>
   final _scroll = ScrollController();
   final _busyIds = <int>{};
   TenderTab _tab = TenderTab.opening;
+  PublishedFilter _period = PublishedFilter.today;
+  DateTime? _todayDay;
   DashboardSummary? _summary;
   List<Tender> _items = [];
   String _query = '';
-  String _website = '';
+  late String _website;
   int _page = 1;
   int _total = 0;
   int _listSequence = 0;
@@ -44,10 +56,16 @@ class _TenderDashboardState extends State<TenderDashboard>
   @override
   void initState() {
     super.initState();
-    _repository = widget.repository ?? NtTenderRepository();
+    _repository = widget.repository;
+    _website = widget.initialWebsite;
+    if (widget.directory != null) {
+      _period = widget.directory!.period;
+      _todayDay = widget.directory!.date;
+    }
+    widget.directory?.addListener(_directoryChanged);
     WidgetsBinding.instance.addObserver(this);
     _scroll.addListener(_onScroll);
-    unawaited(_refresh());
+    unawaited(_refresh(refreshBadges: false));
   }
 
   @override
@@ -58,13 +76,15 @@ class _TenderDashboardState extends State<TenderDashboard>
     _searchTimer?.cancel();
     _scroll.dispose();
     _search.dispose();
-    _repository.close();
+    widget.directory?.removeListener(_directoryChanged);
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(_refresh());
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_refresh(refreshBadges: false));
+    }
   }
 
   void _onScroll() {
@@ -75,18 +95,27 @@ class _TenderDashboardState extends State<TenderDashboard>
     }
   }
 
-  Future<void> _refresh() async {
-    _searchTimer?.cancel();
-
-    final repository = _repository;
-
-    if (repository is NtTenderRepository) {
-      repository.invalidate();
+  void _directoryChanged() {
+    if (!mounted) return;
+    final directory = widget.directory!;
+    final day = directory.date;
+    if (_period != directory.period ||
+        (directory.period.isToday && !DateUtils.isSameDay(_todayDay, day))) {
+      _period = directory.period;
+      _todayDay = day;
+      _resetList();
+      return;
     }
+    setState(() {});
+  }
 
+  Future<void> _refresh({bool refreshBadges = true}) async {
+    _searchTimer?.cancel();
     await Future.wait([
       _loadPage(reset: true),
       _readSummary(),
+      if (refreshBadges && widget.directory != null)
+        widget.directory!.refresh(),
     ]);
   }
 
@@ -137,6 +166,11 @@ class _TenderDashboardState extends State<TenderDashboard>
         _total = result.total;
         _hasMore = result.hasMore;
       });
+      if (result.hasMore) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && sequence == _listSequence) _onScroll();
+        });
+      }
     } catch (error) {
       if (!mounted || sequence != _listSequence) return;
       setState(() {
@@ -161,7 +195,7 @@ class _TenderDashboardState extends State<TenderDashboard>
     try {
       final repository = _repository;
       final result = repository is NtTenderRepository
-          ? await repository.dashboardForWebsite(_website)
+          ? await repository.dashboardForWebsite(_website, query: _query)
           : await repository.dashboard();
       if (!mounted || sequence != _summarySequence) return;
       setState(() {
@@ -176,7 +210,9 @@ class _TenderDashboardState extends State<TenderDashboard>
 
   void _changeTab(TenderTab tab) {
     if (tab == _tab) return;
+    final pending = _searchTimer?.isActive == true;
     _searchTimer?.cancel();
+    if (pending) unawaited(_readSummary());
     setState(() {
       _tab = tab;
       _items = [];
@@ -190,22 +226,35 @@ class _TenderDashboardState extends State<TenderDashboard>
   void _changeSearch(String value) {
     _searchTimer?.cancel();
     _listSequence++;
+    _summarySequence++;
     setState(() {
       _query = value.trim();
+      _summary = null;
       _loading = true;
       _loadingMore = false;
+      _items = [];
+      _total = 0;
+      _hasMore = false;
     });
-    _searchTimer = Timer(const Duration(milliseconds: 350), () {
-      if (_scroll.hasClients) _scroll.jumpTo(0);
-      unawaited(_loadPage(reset: true));
-    });
+    _searchTimer = Timer(const Duration(milliseconds: 350), _runSearch);
+  }
+
+  void _runSearch() {
+    if (!mounted) return;
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    unawaited(_refresh(refreshBadges: false));
   }
 
   void _changeWebsite(String value) {
     if (value == _website) return;
+    _website = value;
+    _resetList();
+  }
+
+  void _resetList() {
     _searchTimer?.cancel();
     setState(() {
-      _website = value;
+      _page = 1;
       _items = [];
       _total = 0;
       _hasMore = false;
@@ -214,16 +263,6 @@ class _TenderDashboardState extends State<TenderDashboard>
     if (_scroll.hasClients) _scroll.jumpTo(0);
     unawaited(_loadPage(reset: true));
     unawaited(_readSummary());
-  }
-
-  List<String> get _websiteOptions {
-    final repository = _repository;
-    return <String>{
-      if (repository is NtTenderRepository)
-        ...repository.websiteOptions
-      else ...['NT', 'VendorPanel'],
-      if (_website.isNotEmpty) _website,
-    }.toList();
   }
 
   Future<Tender> _saveTender(
@@ -239,8 +278,7 @@ class _TenderDashboardState extends State<TenderDashboard>
       if (!mounted) return updated;
       var reloadPage = false;
       setState(() {
-        final exclude = (_tab == TenderTab.favorite && !updated.isFavorite) ||
-            (_website.isNotEmpty && updated.source != _website);
+        final exclude = (_tab == TenderTab.favorite && !updated.isFavorite);
         if (exclude && _items.any((item) => item.id == updated.id)) {
           reloadPage = _hasMore;
           _items = _items.where((item) => item.id != updated.id).toList();
@@ -285,6 +323,55 @@ class _TenderDashboardState extends State<TenderDashboard>
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  bool get _filtered => _website != 'all';
+
+  String _websiteLabel(String id) {
+    final label = NtTenderRepository.websiteLabel(id);
+    return label == id ? (widget.directory?.byId(id).name ?? id) : label;
+  }
+
+  List<String> get _websiteOptions {
+    final ids = <String>{
+      if (widget.directory != null)
+        ...widget.directory!.entries.map((site) => site.id)
+      else ...['nt_tenders', 'vendorpanel'],
+      if (_filtered) _website,
+    }.toList();
+    ids.sort((a, b) => _websiteLabel(a)
+        .toLowerCase()
+        .compareTo(_websiteLabel(b).toLowerCase()));
+    return ids;
+  }
+
+  void _selectFilter(Object value) {
+    if (value is String) {
+      _changeWebsite(value);
+    } else if (value is PublishedChoice && widget.directory != null) {
+      unawaited(PublishedPicker.choose(context, widget.directory!, value));
+    }
+  }
+
+  bool opening = false;
+  Future<void> _details(Tender tender) async {
+    if (opening) return;
+    final sequence = _listSequence;
+    setState(() => opening = true);
+    try {
+      final details = await _repository.tender(tender.id);
+      if (!mounted ||
+          sequence != _listSequence ||
+          ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
+      setState(() => opening = false);
+      await showTenderDetails(context, details, _saveTender);
+    } catch (e) {
+      if (mounted) _snack(e.toString());
+    } finally {
+      if (mounted && opening) setState(() => opening = false);
+    }
+  }
+
   void _showInfo() {
     showAboutDialog(
       context: context,
@@ -304,7 +391,10 @@ class _TenderDashboardState extends State<TenderDashboard>
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) {
+    final waiting = _loading && _items.isEmpty;
+    return Stack(fit: StackFit.expand, children: [
+      Scaffold(
         appBar: AppBar(
           toolbarHeight: 48,
           titleSpacing: 16,
@@ -342,17 +432,33 @@ class _TenderDashboardState extends State<TenderDashboard>
                         : null,
                   ),
                   Expanded(
-                    child: RefreshIndicator(
-                      onRefresh: _refresh,
-                      child: _buildList(),
-                    ),
+                    child: waiting
+                        ? const SizedBox.expand()
+                        : RefreshIndicator(
+                            onRefresh: _refresh,
+                            child: _buildList(),
+                          ),
                   ),
                 ],
               ),
             ),
           ),
         ),
-      );
+      ),
+      if (waiting || opening)
+        Positioned.fill(
+          child: IgnorePointer(
+            ignoring: !opening,
+            child: Material(
+              color: opening ? const Color(0xDFFFFFFF) : Colors.transparent,
+              child: SafeArea(
+                  child: LoadingCenter(
+                      opening ? 'Loading details…' : 'Loading tenders…')),
+            ),
+          ),
+        ),
+    ]);
+  }
 
   Widget _buildTabs() => Padding(
         padding: const EdgeInsets.fromLTRB(12, 2, 12, 5),
@@ -363,7 +469,11 @@ class _TenderDashboardState extends State<TenderDashboard>
             borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
-            children: TenderTab.values
+            children: const [
+              TenderTab.opening,
+              TenderTab.favorite,
+              TenderTab.closingSoon
+            ]
                 .map(
                   (tab) => Expanded(
                     child: _DashboardTab(
@@ -399,13 +509,19 @@ class _TenderDashboardState extends State<TenderDashboard>
                   controller: _search,
                   onChanged: _changeSearch,
                   onSubmitted: (_) {
-                    _searchTimer?.cancel();
-                    unawaited(_loadPage(reset: true));
+                    if (_searchTimer?.isActive == true) {
+                      _searchTimer?.cancel();
+                      _runSearch();
+                    }
                   },
+                  onTapOutside: (_) =>
+                      FocusManager.instance.primaryFocus?.unfocus(),
+                  maxLength: 200,
                   textInputAction: TextInputAction.search,
                   textAlignVertical: TextAlignVertical.center,
                   style: const TextStyle(fontSize: 14),
                   decoration: const InputDecoration(
+                    counterText: '',
                     isDense: true,
                     hintText: 'Search tenders...',
                     hintStyle:
@@ -432,19 +548,30 @@ class _TenderDashboardState extends State<TenderDashboard>
                       const BoxConstraints.tightFor(width: 38, height: 44),
                 ),
               Container(width: 1, height: 23, color: const Color(0xFFE0E9E4)),
-              PopupMenuButton<String>(
+              PopupMenuButton<Object>(
+                key: const ValueKey('source-filter'),
                 tooltip: 'Filter by website',
                 initialValue: _website,
-                onSelected: _changeWebsite,
+                onSelected: _selectFilter,
                 itemBuilder: (_) => [
-                  const PopupMenuItem(
-                    value: '',
+                  const PopupMenuItem<Object>(
+                    value: 'all',
                     child: Text('All websites'),
                   ),
-                  ..._websiteOptions.map(
-                    (website) =>
-                        PopupMenuItem(value: website, child: Text(website)),
-                  ),
+                  for (final id in _websiteOptions)
+                    PopupMenuItem<Object>(
+                        value: id, child: Text(_websiteLabel(id))),
+                  if (widget.directory != null) ...[
+                    const PopupMenuDivider(),
+                    const PopupMenuItem<Object>(
+                      enabled: false,
+                      height: 30,
+                      child: Text('Publication date',
+                          style: TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w600)),
+                    ),
+                    ...PublishedPicker.options(_period),
+                  ],
                 ],
                 child: SizedBox(
                   width: 46,
@@ -453,7 +580,7 @@ class _TenderDashboardState extends State<TenderDashboard>
                     child: Container(
                       padding: const EdgeInsets.all(5),
                       decoration: BoxDecoration(
-                        color: _website.isEmpty
+                        color: !_filtered
                             ? Colors.transparent
                             : const Color(0xFFDDECE4),
                         borderRadius: BorderRadius.circular(9),
@@ -461,7 +588,7 @@ class _TenderDashboardState extends State<TenderDashboard>
                       child: Icon(
                         Icons.tune_rounded,
                         size: 20,
-                        color: _website.isEmpty
+                        color: !_filtered
                             ? const Color(0xFF51685B)
                             : const Color(0xFF145E52),
                       ),
@@ -484,15 +611,15 @@ class _TenderDashboardState extends State<TenderDashboard>
               child: Text(
                 _loading && _items.isEmpty
                     ? 'Loading opportunities…'
-                    : '$_total ${_total == 1 ? 'opportunity' : 'opportunities'}${_website.isEmpty ? '' : ' · $_website'}',
+                    : '$_total ${_total == 1 ? 'opportunity' : 'opportunities'}${!_filtered ? '' : ' · ${_websiteLabel(_website)}'}',
                 style: const TextStyle(color: Color(0xFF6D7E73), fontSize: 12),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            if (_website.isNotEmpty)
+            if (_filtered)
               InkWell(
-                onTap: () => _changeWebsite(''),
+                onTap: () => _changeWebsite('all'),
                 child: const Padding(
                   padding: EdgeInsets.all(4),
                   child: Text('Clear filter', style: TextStyle(fontSize: 12)),
@@ -519,12 +646,7 @@ class _TenderDashboardState extends State<TenderDashboard>
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         children: [
           _buildListMeta(),
-          if (_loading)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 70),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (_listError != null)
+          if (_listError != null)
             _EmptyState(
               icon: Icons.info_outline,
               title: 'Couldn’t load tenders',
@@ -534,42 +656,42 @@ class _TenderDashboardState extends State<TenderDashboard>
             )
           else
             _EmptyState(
-              icon: _query.isNotEmpty || _website.isNotEmpty
+              icon: _query.isNotEmpty || _filtered
                   ? Icons.search_off_outlined
                   : _tab == TenderTab.favorite
                       ? Icons.star_outline_rounded
                       : _tab == TenderTab.closingSoon
                           ? Icons.event_available_outlined
                           : Icons.inbox_outlined,
-              title: _query.isNotEmpty || _website.isNotEmpty
+              title: _query.isNotEmpty || _filtered
                   ? 'No matching opportunities'
                   : _tab == TenderTab.favorite
                       ? 'Your shortlist starts here'
                       : _tab == TenderTab.closingSoon
                           ? 'No deadlines coming up'
                           : 'Ready for new opportunities',
-              message: _query.isNotEmpty || _website.isNotEmpty
+              message: _query.isNotEmpty || _filtered
                   ? 'Try another search or clear the website filter.'
                   : _tab == TenderTab.favorite
                       ? 'Add a tender to Favorite from Opening, then assign a person to follow it up.'
                       : _tab == TenderTab.closingSoon
                           ? 'No open tenders close in the next ${_summary?.closingSoonDays ?? 3} days.'
                           : 'No current tenders are available. Refresh to check for new opportunities.',
-              primaryLabel: _query.isNotEmpty || _website.isNotEmpty
+              primaryLabel: _query.isNotEmpty || _filtered
                   ? 'Clear filters'
                   : _tab == TenderTab.favorite
                       ? 'Browse Opening'
                       : 'Refresh tenders',
-              onPrimary: _query.isNotEmpty || _website.isNotEmpty
+              onPrimary: _query.isNotEmpty || _filtered
                   ? () {
                       _search.clear();
                       setState(() {
                         _query = '';
                       });
-                      if (_website.isNotEmpty) {
-                        _changeWebsite('');
+                      if (_filtered) {
+                        _changeWebsite('all');
                       } else {
-                        unawaited(_loadPage(reset: true));
+                        _runSearch();
                       }
                     }
                   : _tab == TenderTab.favorite
@@ -635,7 +757,9 @@ class _TenderDashboardState extends State<TenderDashboard>
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
             child: Text(
-              '${_items.length} tenders shown',
+              _items.length == 1
+                  ? '1 tender shown'
+                  : '${_items.length} tenders shown',
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 11, color: Color(0xFF87968D)),
             ),
@@ -647,21 +771,7 @@ class _TenderDashboardState extends State<TenderDashboard>
           tender: tender,
           favoriteTab: _tab == TenderTab.favorite,
           busy: _busyIds.contains(tender.id),
-          onOpen: () async {
-            try {
-              final details = await _repository.tender(tender.id);
-
-              if (!mounted) return;
-
-              await showTenderDetails(
-                context,
-                details,
-                _saveTender,
-              );
-            } catch (e) {
-              if (mounted) _snack(e.toString());
-            }
-          },
+          onOpen: () => _details(tender),
           onEdit: () => showTenderEditor(context, tender, _saveTender),
           onFavorite: () => _favorite(tender),
         );

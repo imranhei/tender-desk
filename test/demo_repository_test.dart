@@ -5,6 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tender_mobile/models.dart';
 import 'package:tender_mobile/tender_repository.dart';
 
+import 'support/demo_repository.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final firstLaunch = DateTime.utc(2026, 12, 14, 8);
