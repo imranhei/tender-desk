@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 enum TenderTab {
+  all('all', 'All'),
   opening('opening', 'Opening'),
   favorite('favorite', 'Favorite'),
   closingSoon('closing_soon', 'Closing Soon');
@@ -39,6 +40,7 @@ class Tender {
     this.workType = '',
     this.releaseDate,
     this.closingAt,
+    this.closingDate,
     this.sourceStatus = '',
     this.location = '',
     this.region = '',
@@ -62,6 +64,7 @@ class Tender {
   final DateTime? addedAt;
   final DateTime? updatedAt;
   final DateTime? closingAt;
+  final DateTime? closingDate;
   final String sourceStatus;
   final String location;
   final String region;
@@ -100,6 +103,7 @@ class Tender {
       addedAt: _date(json['added_at']),
       updatedAt: _date(json['updated_at']),
       closingAt: _date(json['closing_at']),
+      closingDate: _date(json['closing_date']),
       sourceStatus: _text(json['source_status']),
       location: _text(json['location']),
       region: _text(json['region']),
@@ -201,6 +205,7 @@ class SyncRun {
 
 class DashboardSummary {
   const DashboardSummary({
+    this.allCount,
     required this.openingCount,
     required this.favoriteCount,
     required this.closingSoonCount,
@@ -214,6 +219,7 @@ class DashboardSummary {
     this.nextSyncAt,
     this.lastSync,
   });
+  final int? allCount;
   final int openingCount;
   final int favoriteCount;
   final int closingSoonCount;
@@ -231,6 +237,7 @@ class DashboardSummary {
     Map<String, dynamic> json,
   ) =>
       DashboardSummary(
+        allCount: json['all_count'] as int?,
         openingCount: _integer(json['opening_count']),
         favoriteCount: _integer(json['favorite_count']),
         closingSoonCount: _integer(json['closing_soon_count']),
@@ -251,7 +258,8 @@ class DashboardSummary {
             json['retention_includes_favorites'] == true,
       );
 
-  int countFor(TenderTab tab) => switch (tab) {
+  int? countFor(TenderTab tab) => switch (tab) {
+        TenderTab.all => allCount,
         TenderTab.opening => openingCount,
         TenderTab.favorite => favoriteCount,
         TenderTab.closingSoon => closingSoonCount,
@@ -319,14 +327,6 @@ String formatAcstDateTime(DateTime? value) => value == null
 // rather than assuming every Australian tender closes in the same time zone.
 String formatTenderDate(DateTime? value, {required String source}) =>
     formatDate(value?.toUtc(), acst: source == 'NT');
-
-// String formatTenderTime(DateTime? value, {required String source}) {
-//   if (source == 'NT') return formatAcstTime(value);
-//   if (value == null) return 'Time not available';
-//   final date = value.toUtc();
-//   final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
-//   return '$hour:${date.minute.toString().padLeft(2, '0')} ${date.hour < 12 ? 'am' : 'pm'} UTC';
-// }
 
 String formatTenderDateTime(DateTime? value, {required String source}) => value ==
         null

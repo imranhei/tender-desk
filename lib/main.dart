@@ -1,81 +1,47 @@
-// Keep this compatibility import for Flutter 3.24–3.50 projects.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-import 'dashboard_page.dart';
+import 'session.dart';
+import 'style.dart';
+import 'login_page.dart';
+import 'websites_page.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const TenderDeskApp());
 }
 
-class TenderDeskApp extends StatelessWidget {
-  const TenderDeskApp({super.key});
+class TenderDeskApp extends StatefulWidget {
+  const TenderDeskApp({super.key, this.session});
+  final Session? session;
+  @override
+  State<TenderDeskApp> createState() => _TenderDeskAppState();
+}
+
+class _TenderDeskAppState extends State<TenderDeskApp> {
+  late final Session session = widget.session ?? Session();
+  @override
+  void dispose() {
+    if (widget.session == null) session.dispose();
+    super.dispose();
+  }
 
   @override
-  Widget build(BuildContext context) {
-    const ink = Color(0xFF172F2A);
-    final scheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF126457),
-      brightness: Brightness.light,
-    );
-    return MaterialApp(
-      title: 'Tender Desk',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: scheme.copyWith(
-          primary: const Color(0xFF126457),
-          onPrimary: Colors.white,
-          secondary: const Color(0xFFAA812A),
-          surface: Colors.white,
-          onSurface: ink,
-          outlineVariant: const Color(0xFFDCE6E1),
-        ),
-        scaffoldBackgroundColor: const Color(0xFFF4F7F5),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFFF4F7F5),
-          foregroundColor: ink,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          centerTitle: false,
-        ),
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: Colors.white,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 14,
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: session,
+        builder: (context, _) => MaterialApp(
+          // Replace the entire navigator on sign-out, including open sheets.
+          key: ValueKey(session.user?.id),
+          title: 'Tender Mate',
+          debugShowCheckedModeBanner: false,
+          theme: appTheme(),
+          builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+            value: SystemUiOverlayStyle.dark,
+            child: child!,
           ),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Color(0xFFDCE6E1)),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Color(0xFFDCE6E1)),
-          ),
+          home:
+              session.user == null ? LoginPage(session) : WebsitesPage(session),
         ),
-        filledButtonTheme: FilledButtonThemeData(
-          style: FilledButton.styleFrom(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            minimumSize: const Size(44, 46),
-          ),
-        ),
-        textButtonTheme: TextButtonThemeData(
-          style: TextButton.styleFrom(
-            minimumSize: const Size(44, 44),
-            textStyle: const TextStyle(fontWeight: FontWeight.w600),
-          ),
-        ),
-        dividerTheme: const DividerThemeData(
-          color: Color(0xFFE6ECE8),
-          thickness: 1,
-        ),
-      ),
-      home: const TenderDashboard(),
-    );
-  }
+      );
 }

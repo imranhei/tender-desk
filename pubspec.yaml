@@ -1,7 +1,7 @@
 name: tender_mobile
-description: An offline UI tender for a future NT tender workspace.
+description: Tender Mate website inbox and tender dashboard.
 publish_to: none
-version: 2.1.0+2
+version: 2.2.1+4
 
 environment:
   sdk: '>=3.5.0 <4.0.0'

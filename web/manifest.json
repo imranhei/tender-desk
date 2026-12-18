@@ -1,11 +1,11 @@
 {
-  "name": "Tender Desk UI Demo",
-  "short_name": "Tender Demo",
+  "name": "Tender Mate",
+  "short_name": "Tender Mate",
   "start_url": ".",
   "display": "standalone",
-  "background_color": "#F5F7F5",
-  "theme_color": "#17665B",
-  "description": "Offline tender UI demo with fictional sample data",
+  "background_color": "#FFFFFF",
+  "theme_color": "#FFD641",
+  "description": "Tender website dashboard and saved opportunities",
   "orientation": "portrait-primary",
   "prefer_related_applications": false,
   "icons": [
