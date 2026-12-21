@@ -1,7 +1,7 @@
 name: tender_mobile
 description: Tender Mate website inbox and tender dashboard.
 publish_to: none
-version: 2.2.1+4
+version: 2.3.1+6
 
 environment:
   sdk: '>=3.5.0 <4.0.0'
@@ -11,6 +11,7 @@ dependencies:
     sdk: flutter
   http: ^1.7.0
   shared_preferences: ^2.3.2
+  flutter_secure_storage: ^10.0.0
 
 dev_dependencies:
   flutter_test:

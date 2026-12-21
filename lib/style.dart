@@ -92,8 +92,25 @@ class Mark extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-          color: sun, borderRadius: BorderRadius.circular(size * .27)),
-      child: Icon(Icons.check_rounded, size: size * .81, color: ink));
+          gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xfffff2a4), sun, Color(0xffffbd14)]),
+          borderRadius: BorderRadius.circular(size * .27),
+          border:
+              Border.all(color: const Color(0xffffeb94), width: size * .023),
+          boxShadow: [
+            BoxShadow(
+                color: const Color(0xffdaa014), offset: Offset(0, size * .065)),
+            BoxShadow(
+                color: const Color(0x45cd8c00),
+                blurRadius: size * .23,
+                offset: Offset(0, size * .16))
+          ]),
+      child: Icon(Icons.check_rounded,
+          size: size * .81,
+          color: const Color(0xff135be4),
+          shadows: const [Shadow(color: Colors.white, offset: Offset(0, 1))]));
 }
 
 class Brand extends StatelessWidget {

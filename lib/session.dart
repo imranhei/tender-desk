@@ -75,7 +75,7 @@ class Session extends ChangeNotifier {
       if (status < 200 || status >= 300) {
         final reason = switch (status) {
           401 => path.endsWith('/login')
-              ? 'Incorrect email or password.'
+              ? 'Incorrect username or password.'
               : 'Please sign in again.',
           403 => 'Your account does not have permission to do that.',
           404 => 'Record or API route unavailable. Refresh and try again.',
@@ -142,11 +142,15 @@ class Session extends ChangeNotifier {
     _refresh = pair['refresh_token'];
   }
 
-  Future<void> login(String email, String password) async {
+  Future<void> login(String username, String password) async {
+    final identity = username.trim();
     final epoch = ++_epoch;
     final data = await _send(
       '/api/auth/login',
-      body: {'email': email.trim(), 'password': password},
+      body: {
+        (identity.contains('@') ? 'email' : 'username'): identity,
+        'password': password,
+      },
     );
     _accept(data, epoch);
     message = null;

@@ -133,6 +133,11 @@ class NtTenderRepository implements TenderRepository {
       throw RepositoryException('Unexpected tender source: $sourceId.');
     }
     final categories = row['categories'];
+    final workflow = row['workflow'];
+    final info = {...row, if (workflow is Map) ...workflow};
+    final fits = info['fit_for'] ?? info['fit_with'];
+    final manual = info['manual_distance_km'] ?? info['distance_from_cbd'];
+    final person = info['assigned_person'];
     final closing = _utc(row['closing_at']);
     final status = '${row['status'] ?? ''}';
     return {
@@ -157,12 +162,21 @@ class NtTenderRepository implements TenderRepository {
       'source_status': status,
       'location': row['location'],
       'region': row['state'],
-      'distance_km': row['distance_km'],
-      'distance_method':
-          row['distance_method'] is String ? row['distance_method'] : null,
-      'cbd_name': row['distance_km'] == null ? 'CBD' : 'Office',
-      'fit_for': <String>[],
-      'assigned_person': null,
+      'distance_km': manual ?? row['distance_km'],
+      'distance_method': manual != null
+          ? 'manual'
+          : row['distance_method'] is String
+              ? row['distance_method']
+              : null,
+      'cbd_name': manual != null || row['distance_method'] == 'manual'
+          ? 'CBD'
+          : row['cbd_name'] ?? (row['distance_km'] == null ? 'CBD' : 'Office'),
+      'fit_for': fits is List
+          ? fits
+          : fits is String
+              ? fits.split(',').map((e) => e.trim()).toList()
+              : <String>[],
+      'assigned_person': person is String ? person : null,
       'is_favorite': false,
       // Show all stored open records, not only the latest collection.
       'is_open': status == 'open',
@@ -374,6 +388,22 @@ class NtTenderRepository implements TenderRepository {
       throw const RepositoryException('Invalid tender details.');
     }
     final row = _map(Map<String, dynamic>.from(result), nt: nt);
+    // Keep the workflow snapshot if the source-specific detail endpoint omits it.
+    final details = {
+      ...result,
+      if (result['workflow'] is Map) ...result['workflow'] as Map
+    };
+    if (!details.containsKey('fit_with') && !details.containsKey('fit_for')) {
+      row['fit_for'] = previous['fit_for'];
+    }
+    if (!details.containsKey('assigned_person')) {
+      row['assigned_person'] = previous['assigned_person'];
+    }
+    if (row['distance_km'] == null && previous['distance_km'] != null) {
+      for (final key in ['distance_km', 'distance_method', 'cbd_name']) {
+        row[key] = previous[key];
+      }
+    }
     final model = _model(row, DateTime.now().toUtc());
     if (model.id != id) {
       throw const RepositoryException('Tender details ID mismatch.');
