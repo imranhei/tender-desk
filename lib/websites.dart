@@ -12,18 +12,18 @@ class Website {
   final String id, name, shortName;
   final int count, tenDays;
   static const labels = <String, (String, String)>{
-    'nt_tenders': ('NT Tenders', 'NT'),
-    'vendorpanel': ('VendorPanel', 'VP'),
-    'vic_tenders': ('Victoria Tenders', 'VIC'),
-    'austender': ('AusTender', 'AUS'),
-    'sa_tenders': ('SA Tenders', 'SA'),
-    'wa_tenders': ('Tenders WA', 'WA'),
-    'qld_tenders': ('QTenders', 'QLD'),
-    'tas_tenders': ('Tasmanian Tenders', 'TAS'),
+    'nt_tenders': ('NT', 'NT'),
+    'vendorpanel': ('VP', 'VP'),
+    'vic_tenders': ('VIC', 'VIC'),
+    'austender': ('AUS Tender', 'AUS'),
+    'sa_tenders': ('SA', 'SA'),
+    'wa_tenders': ('WA', 'WA'),
+    'qld_tenders': ('QLD', 'QLD'),
+    'tas_tenders': ('TAS', 'TAS'),
     'providers360': ('360 Providers', '360'),
     'sl360': ('SL360', 'SL360'),
     'tenderlink_tamworth': ('TenderLink Tamworth', 'TL'),
-    'nsw_tenders': ('NSW Tenders', 'NSW'),
+    'nsw_tenders': ('NSW', 'NSW'),
   };
   static const empty = Website('all', 'All websites', 'All', 0);
 }
