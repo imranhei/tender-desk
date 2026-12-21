@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 
 import 'models.dart';
+import 'tender_png.dart';
 
 typedef TenderSaver = Future<Tender> Function(
   Tender tender,
@@ -313,12 +314,48 @@ class _TenderDetailsState extends State<_TenderDetails> {
         top: false,
         child: Column(
           children: [
+            // Fixed header keeps both navigation and sharing within reach.
+            const SizedBox(height: 8),
+            const _SheetHandle(),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                children: [
+                  IconButton(
+                    key: const ValueKey('details-back'),
+                    tooltip: 'Back to tenders',
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.arrow_back_rounded),
+                  ),
+                  const Expanded(
+                    child: Text('Tender details',
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.w700)),
+                  ),
+                  IconButton.filledTonal(
+                    key: const ValueKey('details-share'),
+                    tooltip: 'Share PNG on WhatsApp',
+                    onPressed: _saving
+                        ? null
+                        : () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                  builder: (_) => PngPreview(t)),
+                            ),
+                    icon: const Icon(Icons.share_outlined, size: 22),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Divider(height: 1),
             Expanded(
               child: ListView(
                 controller: controller,
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
                 children: [
-                  const _SheetHandle(),
                   Row(children: [
                     Flexible(
                         child: Container(
@@ -349,10 +386,6 @@ class _TenderDetailsState extends State<_TenderDetails> {
                             fontWeight: FontWeight.w600,
                             color:
                                 t.isOpen ? primary : const Color(0xFF687C70))),
-                    IconButton(
-                        tooltip: 'Close details',
-                        onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.close_rounded, size: 20)),
                   ]),
                   Text(t.title,
                       style: const TextStyle(

@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tender_mobile/main.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:tender_mobile/published_filter.dart';
 import 'package:tender_mobile/session.dart';
 import 'package:tender_mobile/models.dart';
@@ -64,7 +65,10 @@ Map row(String source, int id) {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+  });
   test('login uses the deployed HTTPS host without following redirects',
       () async {
     final s = Session(client: MockClient((request) async {
@@ -217,7 +221,7 @@ void main() {
     addTearDown(s.dispose);
     await tester.pumpWidget(TenderDeskApp(session: s));
     await tester.pumpAndSettle();
-    final email = find.byKey(const ValueKey('email'));
+    final email = find.byKey(const ValueKey('username'));
     await tester.enterText(email, 'reader@example.test');
     await tester.tap(find.text('Forgot password?'));
     await tester.pumpAndSettle();
@@ -379,10 +383,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Apply').last);
     await tester.pumpAndSettle();
-    expect(requests.last.keys, containsAll(['published_from', 'published_to']));
+    final selected = requests[requests.length - 2];
+    expect(selected.keys, containsAll(['published_from', 'published_to']));
     expect(requests.last.containsKey('published_date'), isFalse);
-    final first = requests.last['published_from'];
-    final last = requests.last['published_to'];
+    final first = selected['published_from'];
+    final last = selected['published_to'];
     await tester.tap(find.text('NT Tenders'));
     await tester.pumpAndSettle();
     Map listRequest() => requests.lastWhere((r) => r.containsKey('tab'));
@@ -445,7 +450,13 @@ void main() {
     expect(find.text('Panel installation'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Victoria Tenders'));
+    expect(find.text('Victoria Tenders'), findsNothing);
+    await tester.tap(find.text('NT Tenders'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('source-filter')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('VIC Tenders').last);
+    await tester.tap(find.text('VIC Tenders').last);
     await tester.pumpAndSettle();
     expect(requests.last, {
       'source_id': 'vic_tenders',
@@ -470,14 +481,20 @@ void main() {
       final s = Session(client: MockClient((r) async {
         final data = jsonDecode(r.body) as Map;
         if (r.url.path == '/api/auth/login') {
-          expect(data['email'], 'reader@example.test');
+          expect(data, {'username': 'reader', 'password': 'test password'});
           return response(pair(1, 'valid'));
         }
         expect(r.headers['Authorization'], 'Bearer valid');
         if (r.url.path == '/api/auth/logout') return response({});
         expect(r.url.path, '/api/tenders/all');
         if (data['summary_only'] == true && data['source_id'] == 'all') {
-          expect(data, dailyRequest);
+          expect(
+              data,
+              anyOf(dailyRequest, {
+                'source_id': 'all',
+                'summary_only': true,
+                ...WebsiteDirectory.lastTen(PublishedFilter.dhakaNow).fields
+              }));
           return response(siteData());
         }
         if (data['summary_only'] == true) {
@@ -496,10 +513,10 @@ void main() {
       addTearDown(s.dispose);
       await tester.pumpWidget(TenderDeskApp(session: s));
       await tester.pumpAndSettle();
-      await tester.enterText(
-          find.byKey(const ValueKey('email')), 'reader@example.test');
+      await tester.enterText(find.byKey(const ValueKey('username')), 'reader');
       await tester.enterText(
           find.byKey(const ValueKey('password')), 'test password');
+      await tester.ensureVisible(find.text('Sign in'));
       await tester.tap(find.text('Sign in'));
       await tester.pumpAndSettle();
       expect(find.text('Tender websites'), findsOneWidget);
@@ -507,10 +524,10 @@ void main() {
           Theme.of(tester.element(find.text('Tender websites')))
               .scaffoldBackgroundColor,
           Colors.white);
-      expect(find.text('19'), findsOneWidget);
-      expect(find.text('7'), findsOneWidget);
-      expect(find.text('0'), findsNWidgets(4));
-      expect(find.text('12'), findsOneWidget);
+      expect(find.text('19'), findsNWidgets(2));
+      expect(find.text('7'), findsNWidgets(2));
+      expect(find.text('0'), findsNothing);
+      expect(find.text('12'), findsNWidgets(2));
       await tester.tap(find.text('NT Tenders'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));

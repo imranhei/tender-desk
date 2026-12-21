@@ -5,6 +5,16 @@ if not exist "pubspec.yaml" (
     echo Place build-apk.bat in the folder containing pubspec.yaml.
     exit /b 1
 )
+for %%F in ("android\build.gradle.kts" "android\app\build.gradle.kts" "android\app\src\main\AndroidManifest.xml" "android\settings.gradle.kts") do (
+    if not exist "%%~F" (
+        echo Missing %%~F. Extract the entire ZIP into a new folder.
+        exit /b 1
+    )
+)
+findstr /C:"flutterEmbedding" "android\app\src\main\AndroidManifest.xml" >nul || (
+    echo Missing Flutter embedding entry. Restore the main manifest from the ZIP.
+    exit /b 1
+)
 where flutter >nul 2>nul || (
     echo Flutter is missing from PATH. Open a terminal that can run flutter.
     exit /b 1

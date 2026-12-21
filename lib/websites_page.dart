@@ -5,8 +5,10 @@ import 'dashboard_page.dart';
 import 'dashboard_theme.dart';
 import 'models.dart';
 import 'published_picker.dart';
+import 'published_filter.dart';
 import 'nt_tender_repository.dart';
 import 'session.dart';
+import 'saved_login.dart';
 import 'style.dart';
 import 'websites.dart';
 
@@ -19,14 +21,15 @@ class WebsitesPage extends StatefulWidget {
 
 class _WebsitesPageState extends State<WebsitesPage>
     with WidgetsBindingObserver {
-  late final WebsiteDirectory directory = WebsiteDirectory(widget.session);
-  late final NtTenderRepository repository =
-      NtTenderRepository(widget.session, directory);
+  late final WebsiteDirectory directory =
+      WebsiteDirectory(widget.session, compare: true);
+  late final NtTenderRepository repository;
   late final Member member = widget.session.user!;
   bool leaving = false, opening = false;
   @override
   void initState() {
     super.initState();
+    repository = NtTenderRepository(widget.session, directory);
     WidgetsBinding.instance.addObserver(this);
     unawaited(directory.refresh());
   }
@@ -46,8 +49,10 @@ class _WebsitesPageState extends State<WebsitesPage>
     super.dispose();
   }
 
-  Future<void> open(Website site) async {
-    if (opening || leaving) return;
+  Future<void> open(Website site, PublishedFilter filter) async {
+    if (opening || leaving || directory.loading) return;
+    final original = directory.period;
+    directory.openPeriod(filter);
     opening = true;
     final theme = dashboardTheme();
     try {
@@ -66,7 +71,9 @@ class _WebsitesPageState extends State<WebsitesPage>
     } finally {
       opening = false;
     }
-    if (mounted && widget.session.user != null) unawaited(directory.refresh());
+    if (mounted && widget.session.user != null) {
+      unawaited(directory.select(original));
+    }
   }
 
   Future<void> profile() async {
@@ -110,6 +117,12 @@ class _WebsitesPageState extends State<WebsitesPage>
                           leading: const Icon(Icons.refresh_rounded),
                           title: const Text('Refresh websites'),
                           onTap: () => Navigator.pop(ctx, 'refresh')),
+                      if (SavedLogin.available)
+                        ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(Icons.key_off_outlined),
+                            title: const Text('Forget saved login'),
+                            onTap: () => Navigator.pop(ctx, 'forget')),
                       ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: const Icon(Icons.logout_rounded),
@@ -120,6 +133,17 @@ class _WebsitesPageState extends State<WebsitesPage>
     if (result == 'logout') {
       setState(() => leaving = true);
       await widget.session.logout();
+    } else if (result == 'forget') {
+      var resultText = 'Saved login removed from this device.';
+      try {
+        await SavedLogin(widget.session.base).forget();
+      } catch (_) {
+        resultText = 'Could not clear saved login. Please try again.';
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(resultText)));
+      }
     } else if (result == 'refresh') {
       await directory.refresh();
     } else if (result == 'import') {
@@ -218,16 +242,28 @@ class _WebsitesPageState extends State<WebsitesPage>
         ),
       );
     }
-    final rows = directory.entries;
+    final rows =
+        directory.entries.where((e) => e.count > 0 || e.tenDays > 0).toList();
     return Arrival(
       child: RefreshIndicator(
         onRefresh: directory.refresh,
         child: ListView.builder(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.only(bottom: 24),
-          itemCount: rows.length + 1,
-          itemBuilder: (context, i) =>
-              i == 0 ? _heading() : _WebsiteRow(rows[i - 1], open),
+          itemCount: rows.length + 2,
+          itemBuilder: (context, i) => i == 0
+              ? _heading()
+              : i == rows.length + 1
+                  ? Column(children: [
+                      _row(directory.all, total: true),
+                      if (rows.isEmpty)
+                        Notice(
+                            'No tenders in these dates',
+                            'Choose another date range or refresh.',
+                            'Refresh',
+                            directory.refresh)
+                    ])
+                  : _row(rows[i - 1]),
         ),
       ),
     );
@@ -250,7 +286,7 @@ class _WebsitesPageState extends State<WebsitesPage>
                   const SizedBox(height: 6),
                   Text(
                       directory.period.isToday
-                          ? 'Published today · ${formatDate(directory.date)}'
+                          ? '${formatDate(directory.date)} · Dhaka time'
                           : 'Published · ${directory.period.label}',
                       style: const TextStyle(color: muted, fontSize: 15)),
                 ])),
@@ -268,64 +304,124 @@ class _WebsitesPageState extends State<WebsitesPage>
                 onPressed: directory.refresh,
               ),
             ),
-          _WebsiteRow(directory.all, open, featured: true),
-          const SizedBox(height: 8),
-          if (directory.entries.isEmpty)
-            Notice('No websites configured', 'Check your source settings.',
-                'Refresh', directory.refresh),
+          if (directory.loading) const LinearProgressIndicator(minHeight: 2),
+          _cells(null),
         ],
       );
-}
 
-class _WebsiteRow extends StatelessWidget {
-  const _WebsiteRow(this.site, this.open, {this.featured = false});
-  final Website site;
-  final ValueChanged<Website> open;
-  final bool featured;
-  @override
-  Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(featured ? 14 : 8);
-    return Column(children: [
-      Material(
-          color: featured ? butter : Colors.white,
-          borderRadius: radius,
-          child: InkWell(
-              onTap: () => open(site),
-              borderRadius: radius,
-              child: Container(
-                  constraints: BoxConstraints(minHeight: featured ? 56 : 52),
-                  padding: EdgeInsets.fromLTRB(featured ? 15 : 10, 9, 9, 9),
-                  child: Row(children: [
-                    Expanded(
-                        child: Text(site.name,
-                            style: TextStyle(
-                                fontSize: featured ? 17 : 16,
-                                color: ink,
-                                letterSpacing: -.25,
-                                fontWeight: featured
-                                    ? FontWeight.w700
-                                    : FontWeight.w500))),
-                    const SizedBox(width: 8),
-                    Container(
-                        constraints: const BoxConstraints(minWidth: 44),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 3),
-                        decoration: BoxDecoration(
-                            color: featured
-                                ? Colors.transparent
-                                : const Color(0xfff0f1f3),
-                            borderRadius: BorderRadius.circular(22)),
-                        child: Text('${site.count}',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                                fontSize: featured ? 18 : 15,
-                                fontWeight: FontWeight.w600,
-                                color: ink))),
-                    const SizedBox(width: 8),
-                    Icon(Icons.chevron_right_rounded,
-                        color: featured ? ink : muted, size: 21),
-                  ])))),
-      if (!featured) const Divider(indent: 10, endIndent: 8)
-    ]);
+  Widget _row(Website site, {bool total = false}) => _cells(site, total: total);
+
+  Widget _cells(Website? site, {bool total = false}) {
+    final head = site == null;
+    final compact = MediaQuery.sizeOf(context).width < 350 ||
+        MediaQuery.textScalerOf(context).scale(14) > 18;
+    final first = directory.period;
+    final ten = directory.recent!;
+    final labels = [
+      'Website',
+      first.isToday
+          ? 'Today'
+          : first.hasRange
+              ? 'Selected'
+              : 'All dates',
+      'Last 10 days'
+    ];
+    final border = BorderSide(color: line);
+    Widget cell(int i) {
+      final filter = i == 2 || (i == 0 && site?.count == 0) ? ten : first;
+      final n = i == 1 ? site?.count : site?.tenDays;
+      final text = head
+          ? labels[i]
+          : i == 0
+              ? site.name
+              : '$n';
+      return InkWell(
+        key: ValueKey('${site?.id ?? "header"}-$i'),
+        onTap: head || directory.loading ? null : () => open(site, filter),
+        child: Container(
+          constraints: BoxConstraints(minHeight: head ? 44 : 62),
+          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 5),
+          alignment: Alignment.center,
+          child: Container(
+            constraints: BoxConstraints(minWidth: head || i == 0 ? 0 : 42),
+            padding: head || i == 0
+                ? EdgeInsets.zero
+                : const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            decoration: BoxDecoration(
+                color: head || i == 0
+                    ? null
+                    : n == 0
+                        ? mist
+                        : i == 1
+                            ? sun
+                            : const Color(0xffe7efff),
+                borderRadius: BorderRadius.circular(12)),
+            child: Text(text,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontSize: head
+                        ? 12
+                        : i == 0
+                            ? 14
+                            : 16,
+                    fontWeight:
+                        total || i != 0 ? FontWeight.w800 : FontWeight.w600,
+                    color: head
+                        ? muted
+                        : i == 2
+                            ? const Color(0xff164eae)
+                            : ink)),
+          ),
+        ),
+      );
+    }
+
+    if (compact && !head) {
+      return Card(
+          margin: const EdgeInsets.only(bottom: 10),
+          elevation: 0,
+          color: total ? const Color(0xfffff9dd) : Colors.white,
+          shape: RoundedRectangleBorder(
+              side: border, borderRadius: BorderRadius.circular(18)),
+          clipBehavior: Clip.antiAlias,
+          child: Column(children: [
+            cell(0),
+            const Divider(),
+            for (final i in [1, 2])
+              Row(children: [
+                Expanded(child: Text(labels[i], textAlign: TextAlign.center)),
+                Expanded(child: cell(i))
+              ])
+          ]));
+    }
+    if (compact) return const SizedBox.shrink();
+    final radius = BorderRadius.vertical(
+        top: head ? const Radius.circular(16) : Radius.zero,
+        bottom: total ? const Radius.circular(16) : Radius.zero);
+    return Material(
+        color: head
+            ? mist
+            : total
+                ? const Color(0xfffff9dd)
+                : Colors.white,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: radius,
+        child: Table(
+            columnWidths: const {
+              0: FlexColumnWidth(1.6),
+              1: FlexColumnWidth(1),
+              2: FlexColumnWidth(1.2)
+            },
+            border: TableBorder(
+                top: head ? border : BorderSide.none,
+                bottom: border,
+                left: border,
+                right: border,
+                verticalInside: border,
+                borderRadius: radius),
+            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+            children: [
+              TableRow(children: [cell(0), cell(1), cell(2)])
+            ]));
   }
 }

@@ -7,9 +7,10 @@ import 'published_filter.dart';
 import 'tender_repository.dart';
 
 class Website {
-  const Website(this.id, this.name, this.shortName, this.count);
+  const Website(this.id, this.name, this.shortName, this.count,
+      [this.tenDays = 0]);
   final String id, name, shortName;
-  final int count;
+  final int count, tenDays;
   static const labels = <String, (String, String)>{
     'nt_tenders': ('NT Tenders', 'NT'),
     'vendorpanel': ('VendorPanel', 'VP'),
@@ -30,7 +31,16 @@ class Website {
 /// The summary contract is shared with the paged list. Website totals
 /// are independent of page length and of the overlapping workflow tabs.
 class WebsiteDirectory extends ChangeNotifier {
-  WebsiteDirectory(this.session);
+  WebsiteDirectory(this.session, {this.compare = false});
+  final bool compare;
+  PublishedFilter? recent;
+  static PublishedFilter lastTen(DateTime day) => PublishedFilter.range(
+      DateTime.utc(day.year, day.month, day.day - 9), day);
+  void openPeriod(PublishedFilter next) {
+    if (loading) return;
+    period = next;
+  }
+
   final Session session;
   List<Website> entries = const [];
   Website all = Website.empty;
@@ -75,32 +85,45 @@ class WebsiteDirectory extends ChangeNotifier {
     error = null;
     notifyListeners();
     try {
-      final data = await session.api(
-        '/api/tenders/all',
-        body: {
+      final day = PublishedFilter.dhakaNow;
+      final ten = lastTen(day);
+      Future<Map<String, int>> counts(PublishedFilter filter) async {
+        final data = await session.api('/api/tenders/all', body: {
           'summary_only': true,
           'source_id': 'all',
-          ...requested.fields,
-        },
-      );
-      if (_closed || request != _sequence) return;
-      final raw = data['source_counts'];
-      if (raw is! Map) {
-        throw const RepositoryException(
-            'Website counts are missing. Please retry.');
-      }
-      final list = <Website>[];
-      for (final entry in raw.entries) {
-        final id = entry.key;
-        final count = entry.value;
-        if (id is! String || id.trim().isEmpty || count is! int || count < 0) {
-          throw const FormatException();
+          ...filter.fields,
+        });
+        final raw = data['source_counts'];
+        if (raw is! Map) {
+          throw const RepositoryException(
+              'Website counts are missing. Please retry.');
         }
-        if (id == 'all' || id == 'manual') continue;
+        final result = <String, int>{};
+        for (final e in raw.entries) {
+          final key = e.key, value = e.value;
+          if (key is! String ||
+              key.trim().isEmpty ||
+              value is! int ||
+              value < 0) {
+            throw const FormatException();
+          }
+          if (key != 'manual' && key != 'all') result[key] = value;
+        }
+        return result;
+      }
+
+      final results = await Future.wait(
+          [counts(requested), if (compare && requested != ten) counts(ten)]);
+      if (_closed || request != _sequence) return;
+      final first = results.first, second = results.last;
+      final list = <Website>[];
+      for (final id in {...first.keys, ...second.keys}) {
         final labels = Website.labels[id];
         final name = labels?.$1 ?? id.replaceAll('_', ' ');
-        list.add(Website(id, name, labels?.$2 ?? name, count));
+        list.add(Website(
+            id, name, labels?.$2 ?? name, first[id] ?? 0, second[id] ?? 0));
       }
+      recent = ten;
       final order = Website.labels.keys.toList();
       int rank(Website item) =>
           order.contains(item.id) ? order.indexOf(item.id) : order.length;
@@ -110,13 +133,17 @@ class WebsiteDirectory extends ChangeNotifier {
       });
       entries = List.unmodifiable(list);
       period = requested;
-      date = PublishedFilter.dhakaNow;
-      all = Website('all', 'All websites', 'All',
-          list.fold<int>(0, (n, item) => n + item.count));
+      date = day;
+      all = Website(
+          'all',
+          'All websites',
+          'All',
+          list.fold<int>(0, (n, item) => n + item.count),
+          list.fold<int>(0, (n, item) => n + item.tenDays));
       _midnight?.cancel();
-      if (period.isToday) {
-        final now = date!;
-        final next = DateTime.utc(now.year, now.month, now.day + 1);
+      if (period.isToday || compare) {
+        final now = PublishedFilter.dhakaNow;
+        final next = DateTime.utc(day.year, day.month, day.day + 1);
         _midnight =
             Timer(next.difference(now) + const Duration(seconds: 1), refresh);
       }
@@ -125,7 +152,9 @@ class WebsiteDirectory extends ChangeNotifier {
         error = e is RepositoryException
             ? e.message
             : 'Invalid website data. Please retry.';
-        if (period.isToday && date != null && _midnight?.isActive != true) {
+        if ((compare || period.isToday) &&
+            date != null &&
+            _midnight?.isActive != true) {
           _midnight = Timer(const Duration(minutes: 5), refresh);
         }
       }
