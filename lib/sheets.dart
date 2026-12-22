@@ -1,6 +1,7 @@
 // Keep this compatibility import for Flutter 3.24–3.50 projects.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'models.dart';
 import 'tender_png.dart';
@@ -141,7 +142,7 @@ class _TenderEditorState extends State<_TenderEditor> {
                   ),
                   Text(
                     widget.tender.reference,
-                    style: const TextStyle(color: Color(0xFF687C70)),
+                    style: const TextStyle(color: Color(0xFF62748A)),
                   ),
                   const SizedBox(height: 22),
                   const Text(
@@ -151,7 +152,7 @@ class _TenderEditorState extends State<_TenderEditor> {
                   const SizedBox(height: 4),
                   const Text(
                     'Select the companies this opportunity suits.',
-                    style: TextStyle(fontSize: 12, color: Color(0xFF687C70)),
+                    style: TextStyle(fontSize: 12, color: Color(0xFF62748A)),
                   ),
                   const SizedBox(height: 10),
                   Wrap(
@@ -362,7 +363,7 @@ class _TenderDetailsState extends State<_TenderDetails> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                          color: const Color(0xFFE7F0EB),
+                          color: const Color(0xFFE8EDF5),
                           borderRadius: BorderRadius.circular(6)),
                       child: Text(t.source,
                           maxLines: 1,
@@ -379,13 +380,13 @@ class _TenderDetailsState extends State<_TenderDetails> {
                             style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFF687C70)))),
+                                color: Color(0xFF62748A)))),
                     Text(t.isOpen ? 'Open' : 'Closed',
                         style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
                             color:
-                                t.isOpen ? primary : const Color(0xFF687C70))),
+                                t.isOpen ? primary : const Color(0xFF62748A))),
                   ]),
                   Text(t.title,
                       style: const TextStyle(
@@ -396,7 +397,7 @@ class _TenderDetailsState extends State<_TenderDetails> {
                     const SizedBox(height: 5),
                     Text(t.agency,
                         style: const TextStyle(
-                            fontSize: 12, color: Color(0xFF687C70))),
+                            fontSize: 12, color: Color(0xFF62748A))),
                   ],
                   const SizedBox(height: 12),
                   _DetailSection(
@@ -478,9 +479,76 @@ class _TenderDetailsState extends State<_TenderDetails> {
                       title: 'Original tender URL',
                       icon: Icons.link_rounded,
                       children: [
-                        SelectableText(t.sourceUrl,
-                            style: TextStyle(
-                                fontSize: 12, color: primary, height: 1.4))
+                        InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: () async {
+                            final uri = Uri.tryParse(t.sourceUrl.trim());
+
+                            if (uri == null ||
+                                !uri.hasAuthority ||
+                                uri.host.isEmpty ||
+                                (uri.scheme != 'https' &&
+                                    uri.scheme != 'http')) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Invalid website URL.'),
+                                ),
+                              );
+                              return;
+                            }
+
+                            try {
+                              final opened = await launchUrl(
+                                uri,
+                                mode: LaunchMode.externalApplication,
+                                webOnlyWindowName: '_blank',
+                              );
+
+                              if (!opened && context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content:
+                                        Text('Could not open the website.'),
+                                  ),
+                                );
+                              }
+                            } catch (_) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content:
+                                        Text('Could not open the website.'),
+                                  ),
+                                );
+                              }
+                            }
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 5),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    t.sourceUrl,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: Color(0xFF172D50),
+                                      decoration: TextDecoration.underline,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                const Icon(
+                                  Icons.open_in_new_rounded,
+                                  size: 19,
+                                  color: Color(0xFF172D50),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ],
@@ -498,7 +566,7 @@ class _TenderDetailsState extends State<_TenderDetails> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
               decoration: const BoxDecoration(
                   color: Colors.white,
-                  border: Border(top: BorderSide(color: Color(0xFFDFE8E2)))),
+                  border: Border(top: BorderSide(color: Color(0xFFDCE5F0)))),
               child: LayoutBuilder(builder: (context, constraints) {
                 final edit = OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
@@ -560,9 +628,9 @@ class _DetailSection extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(11),
         decoration: BoxDecoration(
-            color: const Color(0xFFF4F7F5),
+            color: const Color(0xFFF5F7FB),
             borderRadius: BorderRadius.circular(11),
-            border: Border.all(color: const Color(0xFFE5ECE7))),
+            border: Border.all(color: const Color(0xFFE3EAF2))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Icon(icon, size: 15, color: Theme.of(context).colorScheme.primary),
@@ -607,7 +675,7 @@ class _DetailField extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label,
-              style: const TextStyle(fontSize: 10.5, color: Color(0xFF687C70))),
+              style: const TextStyle(fontSize: 10.5, color: Color(0xFF62748A))),
           const SizedBox(height: 3),
           Text(value.isEmpty ? 'Not available' : value,
               style: TextStyle(
@@ -627,7 +695,7 @@ class _SheetHandle extends StatelessWidget {
           height: 4,
           margin: const EdgeInsets.only(bottom: 12),
           decoration: BoxDecoration(
-            color: const Color(0xFFD8E2DB),
+            color: const Color(0xFFDCE5F0),
             borderRadius: BorderRadius.circular(4),
           ),
         ),

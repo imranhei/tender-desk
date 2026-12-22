@@ -1,14 +1,16 @@
 import 'dart:async';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+
 import 'dashboard_page.dart';
 import 'dashboard_theme.dart';
 import 'models.dart';
-import 'published_picker.dart';
-import 'published_filter.dart';
 import 'nt_tender_repository.dart';
-import 'session.dart';
+import 'published_filter.dart';
+import 'published_picker.dart';
 import 'saved_login.dart';
+import 'session.dart';
 import 'style.dart';
 import 'websites.dart';
 
@@ -185,6 +187,8 @@ class _WebsitesPageState extends State<WebsitesPage>
         .map((word) => word.characters.first.toUpperCase())
         .join();
     return Scaffold(
+      backgroundColor: const Color(0xFFF5F7FB),
+      appBar: leaving ? null : _topBar(initials),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -195,7 +199,7 @@ class _WebsitesPageState extends State<WebsitesPage>
                     padding: const EdgeInsets.symmetric(horizontal: 18),
                     child: ListenableBuilder(
                       listenable: directory,
-                      builder: (_, __) => _content(initials),
+                      builder: (_, __) => _content(),
                     ),
                   ),
           ),
@@ -204,33 +208,60 @@ class _WebsitesPageState extends State<WebsitesPage>
     );
   }
 
-  Widget _content(String initials) {
-    final loading = directory.date == null && directory.error == null;
-    return Stack(fit: StackFit.expand, children: [
-      Column(children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 8, bottom: 12),
-          child: Row(children: [
-            const Expanded(child: Brand()),
-            IconButton(
-              tooltip: 'Account',
-              onPressed: profile,
-              icon: CircleAvatar(
-                radius: 19,
-                backgroundColor: mist,
-                child: Text(initials,
-                    textScaler: TextScaler.noScaling,
-                    style: const TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.w600, color: ink)),
+  PreferredSizeWidget _topBar(String initials) => AppBar(
+        automaticallyImplyLeading: false,
+        toolbarHeight: 64,
+        titleSpacing: 0,
+        backgroundColor: Colors.white,
+        foregroundColor: ink,
+        surfaceTintColor: Colors.transparent,
+        shadowColor: const Color(0x3325364D),
+        elevation: 2,
+        scrolledUnderElevation: 2,
+        shape: const Border(
+          bottom: BorderSide(color: Color(0xFFE0E5EC)),
+        ),
+        title: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: Row(
+                children: [
+                  const Expanded(child: Brand()),
+                  IconButton(
+                    tooltip: 'Account',
+                    onPressed: profile,
+                    icon: CircleAvatar(
+                      radius: 20,
+                      backgroundColor: const Color(0xFFE7EFFF),
+                      child: Text(
+                        initials,
+                        textScaler: TextScaler.noScaling,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF2861C5),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ]),
+          ),
         ),
-        if (!loading) Expanded(child: _list()),
-      ]),
-      if (loading)
-        const IgnorePointer(child: LoadingCenter('Loading websites…')),
-    ]);
+      );
+
+  Widget _content() {
+    final loading = directory.date == null && directory.error == null;
+    if (loading) {
+      return const LoadingCenter('Loading websites…');
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: _list(),
+    );
   }
 
   Widget _list() {
@@ -247,52 +278,79 @@ class _WebsitesPageState extends State<WebsitesPage>
     return Arrival(
       child: RefreshIndicator(
         onRefresh: directory.refresh,
-        child: ListView.builder(
+        child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.only(bottom: 24),
-          itemCount: rows.length + 2,
-          itemBuilder: (context, i) => i == 0
-              ? _heading()
-              : i == rows.length + 1
-                  ? Column(children: [
-                      _row(directory.all, total: true),
-                      if (rows.isEmpty)
-                        Notice(
-                            'No tenders in these dates',
-                            'Choose another date range or refresh.',
-                            'Refresh',
-                            directory.refresh)
-                    ])
-                  : _row(rows[i - 1]),
+          children: [
+            _heading(),
+            const SizedBox(height: 16),
+            _overview(),
+            const SizedBox(height: 22),
+            if (rows.isNotEmpty)
+              _websiteBreakdown(rows)
+            else
+              Notice(
+                'No tenders in these dates',
+                'Choose another date range or refresh.',
+                'Refresh',
+                directory.refresh,
+              ),
+          ],
         ),
       ),
     );
   }
 
+  String get _periodLabel => directory.period.isToday
+      ? 'Today'
+      : directory.period.hasRange
+          ? 'Selected'
+          : 'All dates';
+
+  static const _navy = Color(0xFF172D50);
+  static const _blue = Color(0xFF2861C5);
+  static const _border = Color(0xFFE3EAF2);
+
   Widget _heading() => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(children: [
-            Expanded(
+          Row(
+            children: [
+              Expanded(
                 child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                  const Text('Tender websites',
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Tender websites',
                       style: TextStyle(
-                          fontSize: 26,
-                          letterSpacing: -.8,
-                          fontWeight: FontWeight.w700,
-                          height: 1.22)),
-                  const SizedBox(height: 6),
-                  Text(
+                        color: _navy,
+                        fontSize: 27,
+                        letterSpacing: -.8,
+                        fontWeight: FontWeight.w800,
+                        height: 1.2,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
                       directory.period.isToday
                           ? '${formatDate(directory.date)} · Dhaka time'
                           : 'Published · ${directory.period.label}',
-                      style: const TextStyle(color: muted, fontSize: 15)),
-                ])),
-            PublishedPicker(directory),
-          ]),
-          const SizedBox(height: 22),
+                      style: const TextStyle(color: muted, fontSize: 13),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Material(
+                color: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: const BorderSide(color: _border),
+                ),
+                child: PublishedPicker(directory),
+              ),
+            ],
+          ),
           if (directory.error != null)
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -304,124 +362,298 @@ class _WebsitesPageState extends State<WebsitesPage>
                 onPressed: directory.refresh,
               ),
             ),
-          if (directory.loading) const LinearProgressIndicator(minHeight: 2),
-          _cells(null),
+          if (directory.loading)
+            const Padding(
+              padding: EdgeInsets.only(top: 12),
+              child: LinearProgressIndicator(minHeight: 2),
+            ),
         ],
       );
 
-  Widget _row(Website site, {bool total = false}) => _cells(site, total: total);
+  Widget _overview() {
+    final site = directory.all;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Material(
+          color: Colors.transparent,
+          child: InkWell(
+            key: const ValueKey('all-0'),
+            borderRadius: BorderRadius.circular(8),
+            onTap: directory.loading
+                ? null
+                : () => open(
+                      site,
+                      site.count == 0 ? directory.recent! : directory.period,
+                    ),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'All websites',
+                      style: TextStyle(
+                        color: ink,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  Icon(Icons.chevron_right_rounded, size: 19, color: muted),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: _metric(site, recent: false)),
+            const SizedBox(width: 12),
+            Expanded(child: _metric(site, recent: true)),
+          ],
+        ),
+      ],
+    );
+  }
 
-  Widget _cells(Website? site, {bool total = false}) {
-    final head = site == null;
-    final compact = MediaQuery.sizeOf(context).width < 350 ||
-        MediaQuery.textScalerOf(context).scale(14) > 18;
-    final first = directory.period;
-    final ten = directory.recent!;
-    final labels = [
-      'Website',
-      first.isToday
-          ? 'Today'
-          : first.hasRange
-              ? 'Selected'
-              : 'All dates',
-      'Last 10 days'
-    ];
-    final border = BorderSide(color: line);
-    Widget cell(int i) {
-      final filter = i == 2 || (i == 0 && site?.count == 0) ? ten : first;
-      final n = i == 1 ? site?.count : site?.tenDays;
-      final text = head
-          ? labels[i]
-          : i == 0
-              ? site.name
-              : '$n';
-      return InkWell(
-        key: ValueKey('${site?.id ?? "header"}-$i'),
-        onTap: head || directory.loading ? null : () => open(site, filter),
-        child: Container(
-          constraints: BoxConstraints(minHeight: head ? 44 : 62),
-          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 5),
-          alignment: Alignment.center,
-          child: Container(
-            constraints: BoxConstraints(minWidth: head || i == 0 ? 0 : 42),
-            padding: head || i == 0
-                ? EdgeInsets.zero
-                : const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-            decoration: BoxDecoration(
-                color: head || i == 0
-                    ? null
-                    : n == 0
-                        ? mist
-                        : i == 1
-                            ? sun
-                            : const Color(0xffe7efff),
-                borderRadius: BorderRadius.circular(12)),
-            child: Text(text,
-                textAlign: TextAlign.center,
+  Widget _metric(Website site, {required bool recent}) {
+    final n = recent ? site.tenDays : site.count;
+    final label = recent ? 'Last 10 days' : _periodLabel;
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        side: const BorderSide(color: _border),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: ValueKey('all-${recent ? 2 : 1}'),
+        onTap: directory.loading
+            ? null
+            : () => open(site, recent ? directory.recent! : directory.period),
+        child: Padding(
+          padding: const EdgeInsets.all(13),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: const TextStyle(
+                        color: muted,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    recent
+                        ? Icons.layers_outlined
+                        : Icons.calendar_today_outlined,
+                    size: 18,
+                    color: recent ? _blue : const Color(0xFFA57A08),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 9),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '$n',
+                  style: const TextStyle(
+                    color: _navy,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 32,
+                    height: 1.1,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Tenders',
+                style: TextStyle(color: muted, fontSize: 11),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Color _sourceColor(String id) => switch (id) {
+        'nt_tenders' => const Color(0xFF8269C4),
+        'vendorpanel' => const Color(0xFF326DC4),
+        'wa_tenders' => const Color(0xFFA87A06),
+        'qld_tenders' => const Color(0xFF168A76),
+        'vic_tenders' => const Color(0xFFB65C4C),
+        'tas_tenders' => const Color(0xFF387D9D),
+        'austender' => const Color(0xFF475B78),
+        'sa_tenders' => const Color(0xFFAC648F),
+        _ => const Color(0xFF596D89),
+      };
+
+  Widget _websiteBreakdown(List<Website> rows) => Material(
+        color: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: _border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(13, 15, 13, 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Website breakdown',
                 style: TextStyle(
-                    fontSize: head
-                        ? 12
-                        : i == 0
-                            ? 14
-                            : 16,
-                    fontWeight:
-                        total || i != 0 ? FontWeight.w800 : FontWeight.w600,
-                    color: head
-                        ? muted
-                        : i == 2
-                            ? const Color(0xff164eae)
-                            : ink)),
+                  color: ink,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 17,
+                  letterSpacing: -.25,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text('Website',
+                        style: TextStyle(color: muted, fontSize: 12)),
+                  ),
+                  SizedBox(
+                    width: 56,
+                    child: Text(_periodLabel,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: muted, fontSize: 12)),
+                  ),
+                  const SizedBox(
+                    width: 72,
+                    child: Text('10 days',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: muted, fontSize: 12)),
+                  ),
+                  const SizedBox(width: 18),
+                ],
+              ),
+              const SizedBox(height: 12),
+              const Divider(color: _border),
+              for (var i = 0; i < rows.length; i++) ...[
+                if (i > 0) const Divider(color: _border),
+                _sourceRow(rows[i]),
+              ],
+            ],
           ),
         ),
       );
-    }
 
-    if (compact && !head) {
-      return Card(
-          margin: const EdgeInsets.only(bottom: 10),
-          elevation: 0,
-          color: total ? const Color(0xfffff9dd) : Colors.white,
-          shape: RoundedRectangleBorder(
-              side: border, borderRadius: BorderRadius.circular(18)),
-          clipBehavior: Clip.antiAlias,
-          child: Column(children: [
-            cell(0),
-            const Divider(),
-            for (final i in [1, 2])
-              Row(children: [
-                Expanded(child: Text(labels[i], textAlign: TextAlign.center)),
-                Expanded(child: cell(i))
-              ])
-          ]));
-    }
-    if (compact) return const SizedBox.shrink();
-    final radius = BorderRadius.vertical(
-        top: head ? const Radius.circular(16) : Radius.zero,
-        bottom: total ? const Radius.circular(16) : Radius.zero);
-    return Material(
-        color: head
-            ? mist
-            : total
-                ? const Color(0xfffff9dd)
-                : Colors.white,
-        clipBehavior: Clip.antiAlias,
-        borderRadius: radius,
-        child: Table(
-            columnWidths: const {
-              0: FlexColumnWidth(1.6),
-              1: FlexColumnWidth(1),
-              2: FlexColumnWidth(1.2)
-            },
-            border: TableBorder(
-                top: head ? border : BorderSide.none,
-                bottom: border,
-                left: border,
-                right: border,
-                verticalInside: border,
-                borderRadius: radius),
-            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-            children: [
-              TableRow(children: [cell(0), cell(1), cell(2)])
-            ]));
+  Widget _sourceRow(Website site) {
+    final accent = _sourceColor(site.id);
+    final VoidCallback? openSite = directory.loading
+        ? null
+        : () => open(
+              site,
+              site.count == 0 ? directory.recent! : directory.period,
+            );
+    return Row(
+      children: [
+        Expanded(
+          child: InkWell(
+            key: ValueKey('${site.id}-0'),
+            borderRadius: BorderRadius.circular(9),
+            onTap: openSite,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 15),
+              child: Row(
+                children: [
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: accent.withAlpha(20),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child:
+                        Icon(Icons.language_rounded, size: 18, color: accent),
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      site.name,
+                      style: const TextStyle(
+                        color: ink,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        _countCell(site, recent: false, accent: accent),
+        _countCell(site, recent: true, accent: accent),
+        InkWell(
+          onTap: openSite,
+          child: SizedBox(
+            width: 18,
+            height: 56,
+            child: Transform.rotate(
+              angle: -0.785398, // 45 degrees clockwise
+              child: const Icon(
+                Icons.link_rounded,
+                color: muted,
+                size: 18,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _countCell(Website site,
+      {required bool recent, required Color accent}) {
+    final n = recent ? site.tenDays : site.count;
+    final label = recent ? 'Last 10 days' : _periodLabel;
+    final VoidCallback? onTap = directory.loading
+        ? null
+        : () => open(site, recent ? directory.recent! : directory.period);
+    return Semantics(
+      label: '${site.name}, $label, $n tenders',
+      button: true,
+      enabled: onTap != null,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: InkWell(
+        key: ValueKey('${site.id}-${recent ? 2 : 1}'),
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: Container(
+          width: recent ? 72 : 56,
+          constraints: const BoxConstraints(minHeight: 56),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '$n',
+              style: TextStyle(
+                color: n == 0 ? muted : (recent ? accent : ink),
+                fontSize: recent ? 17 : 14,
+                fontWeight: recent ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

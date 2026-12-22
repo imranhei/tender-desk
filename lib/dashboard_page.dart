@@ -5,14 +5,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'models.dart';
-import 'published_picker.dart';
-import 'published_filter.dart';
-import 'websites.dart';
-import 'style.dart' show LoadingCenter;
 import 'nt_tender_repository.dart';
+import 'published_filter.dart';
+import 'published_picker.dart';
 import 'sheets.dart';
+import 'style.dart' show LoadingCenter;
 import 'tender_card.dart';
 import 'tender_repository.dart';
+import 'websites.dart';
 
 class TenderDashboard extends StatefulWidget {
   const TenderDashboard(
@@ -396,24 +396,40 @@ class _TenderDashboardState extends State<TenderDashboard>
     return Stack(fit: StackFit.expand, children: [
       Scaffold(
         appBar: AppBar(
-          toolbarHeight: 48,
-          titleSpacing: 16,
+          toolbarHeight: 60,
+          titleSpacing: 8,
+          backgroundColor: Colors.white,
+          foregroundColor: const Color(0xFF172D50),
+          surfaceTintColor: Colors.transparent,
+          elevation: 2,
+          scrolledUnderElevation: 2,
+          shadowColor: const Color(0x3325364D),
+          shape: const Border(
+            bottom: BorderSide(
+              color: Color(0xFFE0E5EC),
+              width: 1,
+            ),
+          ),
           title: const Text(
             'Tender Mate',
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 21),
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 21,
+              letterSpacing: -0.5,
+            ),
           ),
           actions: [
             IconButton(
               tooltip: 'Refresh tenders',
               onPressed: _loading ? null : _refresh,
-              icon: const Icon(Icons.refresh_rounded, size: 21),
+              icon: const Icon(Icons.refresh_rounded, size: 22),
             ),
             IconButton(
               tooltip: 'About Tender Mate',
               onPressed: _showInfo,
-              icon: const Icon(Icons.info_outline_rounded, size: 21),
+              icon: const Icon(Icons.info_outline_rounded, size: 22),
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: 8),
           ],
         ),
         body: SafeArea(
@@ -461,11 +477,11 @@ class _TenderDashboardState extends State<TenderDashboard>
   }
 
   Widget _buildTabs() => Padding(
-        padding: const EdgeInsets.fromLTRB(12, 2, 12, 5),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
         child: Container(
           padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(
-            color: const Color(0xFFE9EFEB),
+            color: const Color(0xFFE8EDF5),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
@@ -489,6 +505,224 @@ class _TenderDashboardState extends State<TenderDashboard>
         ),
       );
 
+  Future<void> _showFilterPopup() async {
+    final selected = await showDialog<Object>(
+      context: context,
+      builder: (dialogContext) {
+        final dateChoice = _period.isToday
+            ? PublishedChoice.today
+            : _period.hasRange
+                ? PublishedChoice.range
+                : PublishedChoice.any;
+
+        return Dialog(
+          backgroundColor: Colors.white,
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 24,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.tune_rounded,
+                          color: Color(0xFF172D50),
+                          size: 22,
+                        ),
+                        const SizedBox(width: 10),
+                        const Expanded(
+                          child: Text(
+                            'Filter tenders',
+                            style: TextStyle(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Close',
+                          onPressed: () => Navigator.pop(dialogContext),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                      ],
+                    ),
+                    const Divider(),
+                    const SizedBox(height: 12),
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                const Row(
+                                  children: [
+                                    Icon(
+                                      Icons.language_rounded,
+                                      size: 18,
+                                      color: Color(0xFF172D50),
+                                    ),
+                                    SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        'Website',
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                _filterOption(
+                                  'All websites',
+                                  _website == 'all',
+                                  () => Navigator.pop(
+                                    dialogContext,
+                                    'all',
+                                  ),
+                                ),
+                                for (final id in _websiteOptions)
+                                  _filterOption(
+                                    _websiteLabel(id),
+                                    _website == id,
+                                    () => Navigator.pop(
+                                      dialogContext,
+                                      id,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          if (widget.directory != null) ...[
+                            const SizedBox(width: 6),
+                            const VerticalDivider(
+                              width: 16,
+                              thickness: 1,
+                              color: Color(0xFFE3EAF2),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              flex: 2,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  const Row(
+                                    children: [
+                                      Icon(
+                                        Icons.calendar_today_outlined,
+                                        size: 18,
+                                        color: Color(0xFF172D50),
+                                      ),
+                                      SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text(
+                                          'Publication date',
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 10),
+                                  for (final choice in PublishedChoice.values)
+                                    _filterOption(
+                                      switch (choice) {
+                                        PublishedChoice.today => 'Today',
+                                        PublishedChoice.range =>
+                                          'Custom date range',
+                                        PublishedChoice.any => 'All dates',
+                                      },
+                                      dateChoice == choice,
+                                      () => Navigator.pop(
+                                        dialogContext,
+                                        choice,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+
+    if (!mounted || selected == null) return;
+
+    _selectFilter(selected);
+  }
+
+  Widget _filterOption(
+    String label,
+    bool selected,
+    VoidCallback onTap,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 3),
+      child: Material(
+        color: selected ? const Color(0xFFE8EDF5) : Colors.transparent,
+        borderRadius: BorderRadius.circular(8),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 38),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 9,
+              vertical: 7,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: selected
+                          ? const Color(0xFF172D50)
+                          : const Color(0xFF172D50),
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    ),
+                  ),
+                ),
+                if (selected)
+                  const Icon(
+                    Icons.check_rounded,
+                    color: Color(0xFF172D50),
+                    size: 17,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildSearchBar() => Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
         child: Container(
@@ -496,42 +730,52 @@ class _TenderDashboardState extends State<TenderDashboard>
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0xFFDCE6E1)),
+            border: Border.all(color: const Color(0xFFDCE5F0)),
           ),
           child: Row(
             children: [
               const SizedBox(width: 13),
               const Icon(Icons.search_rounded,
-                  size: 21, color: Color(0xFF61766B)),
+                  size: 21, color: Color(0xFF62748A)),
               const SizedBox(width: 9),
               Expanded(
-                child: TextField(
-                  controller: _search,
-                  onChanged: _changeSearch,
-                  onSubmitted: (_) {
-                    if (_searchTimer?.isActive == true) {
-                      _searchTimer?.cancel();
-                      _runSearch();
-                    }
-                  },
-                  onTapOutside: (_) =>
-                      FocusManager.instance.primaryFocus?.unfocus(),
-                  maxLength: 200,
-                  textInputAction: TextInputAction.search,
-                  textAlignVertical: TextAlignVertical.center,
-                  style: const TextStyle(fontSize: 14),
-                  decoration: const InputDecoration(
-                    counterText: '',
-                    isDense: true,
-                    hintText: 'Search tenders...',
-                    hintStyle:
-                        TextStyle(fontSize: 13, color: Color(0xFF74857A)),
-                    filled: false,
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    disabledBorder: InputBorder.none,
-                    contentPadding: EdgeInsets.zero,
+                child: Center(
+                  child: TextField(
+                    controller: _search,
+                    onChanged: _changeSearch,
+                    onSubmitted: (_) {
+                      if (_searchTimer?.isActive == true) {
+                        _searchTimer?.cancel();
+                        _runSearch();
+                      }
+                    },
+                    onTapOutside: (_) =>
+                        FocusManager.instance.primaryFocus?.unfocus(),
+                    maxLength: 200,
+                    textInputAction: TextInputAction.search,
+                    textAlignVertical: TextAlignVertical.center,
+                    maxLines: 1,
+                    textAlign: TextAlign.start,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      height: 1.2,
+                    ),
+                    decoration: const InputDecoration(
+                      counterText: '',
+                      isDense: true,
+                      isCollapsed: true,
+                      hintText: 'Search tenders...',
+                      hintStyle: TextStyle(
+                        fontSize: 13,
+                        color: Color(0xFF78879A),
+                        height: 1.2,
+                      ),
+                      filled: false,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      contentPadding: EdgeInsets.zero,
+                    ),
                   ),
                 ),
               ),
@@ -547,52 +791,25 @@ class _TenderDashboardState extends State<TenderDashboard>
                   constraints:
                       const BoxConstraints.tightFor(width: 38, height: 44),
                 ),
-              Container(width: 1, height: 23, color: const Color(0xFFE0E9E4)),
-              PopupMenuButton<Object>(
+              Container(width: 1, height: 23, color: const Color(0xFFE3EAF2)),
+              IconButton(
                 key: const ValueKey('source-filter'),
-                tooltip: 'Filter by website',
-                initialValue: _website,
-                onSelected: _selectFilter,
-                itemBuilder: (_) => [
-                  const PopupMenuItem<Object>(
-                    value: 'all',
-                    child: Text('All websites'),
+                tooltip: 'Filter by website and publication date',
+                onPressed: _showFilterPopup,
+                icon: Container(
+                  padding: const EdgeInsets.all(5),
+                  decoration: BoxDecoration(
+                    color: !_filtered
+                        ? Colors.transparent
+                        : const Color(0xFFE8EDF5),
+                    borderRadius: BorderRadius.circular(9),
                   ),
-                  for (final id in _websiteOptions)
-                    PopupMenuItem<Object>(
-                        value: id, child: Text(_websiteLabel(id))),
-                  if (widget.directory != null) ...[
-                    const PopupMenuDivider(),
-                    const PopupMenuItem<Object>(
-                      enabled: false,
-                      height: 30,
-                      child: Text('Publication date',
-                          style: TextStyle(
-                              fontSize: 12, fontWeight: FontWeight.w600)),
-                    ),
-                    ...PublishedPicker.options(_period),
-                  ],
-                ],
-                child: SizedBox(
-                  width: 46,
-                  height: 44,
-                  child: Center(
-                    child: Container(
-                      padding: const EdgeInsets.all(5),
-                      decoration: BoxDecoration(
-                        color: !_filtered
-                            ? Colors.transparent
-                            : const Color(0xFFDDECE4),
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                      child: Icon(
-                        Icons.tune_rounded,
-                        size: 20,
-                        color: !_filtered
-                            ? const Color(0xFF51685B)
-                            : const Color(0xFF145E52),
-                      ),
-                    ),
+                  child: Icon(
+                    Icons.tune_rounded,
+                    size: 20,
+                    color: !_filtered
+                        ? const Color(0xFF526784)
+                        : const Color(0xFF172D50),
                   ),
                 ),
               ),
@@ -612,7 +829,7 @@ class _TenderDashboardState extends State<TenderDashboard>
                 _loading && _items.isEmpty
                     ? 'Loading opportunities…'
                     : '$_total ${_total == 1 ? 'opportunity' : 'opportunities'}${!_filtered ? '' : ' · ${_websiteLabel(_website)}'}',
-                style: const TextStyle(color: Color(0xFF6D7E73), fontSize: 12),
+                style: const TextStyle(color: Color(0xFF62748A), fontSize: 12),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -632,7 +849,7 @@ class _TenderDashboardState extends State<TenderDashboard>
                     : _tab == TenderTab.favorite
                         ? 'Saved on this device'
                         : 'Newest first',
-                style: const TextStyle(color: Color(0xFF819086), fontSize: 11),
+                style: const TextStyle(color: Color(0xFF78879A), fontSize: 11),
               ),
           ],
         ),
@@ -761,7 +978,7 @@ class _TenderDashboardState extends State<TenderDashboard>
                   ? '1 tender shown'
                   : '${_items.length} tenders shown',
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 11, color: Color(0xFF87968D)),
+              style: const TextStyle(fontSize: 11, color: Color(0xFF78879A)),
             ),
           );
         }
@@ -798,7 +1015,7 @@ class _DashboardTab extends StatelessWidget {
         selected: selected,
         label: '$label, ${count ?? 'loading'} tenders',
         child: Material(
-          color: selected ? const Color(0xFF145E52) : Colors.transparent,
+          color: selected ? const Color(0xFF172D50) : Colors.transparent,
           borderRadius: BorderRadius.circular(9),
           child: InkWell(
             borderRadius: BorderRadius.circular(9),
@@ -821,7 +1038,7 @@ class _DashboardTab extends StatelessWidget {
                             fontWeight: FontWeight.w600,
                             color: selected
                                 ? Colors.white
-                                : const Color(0xFF51685B),
+                                : const Color(0xFF526784),
                           ),
                         ),
                         const SizedBox(width: 5),
@@ -831,8 +1048,8 @@ class _DashboardTab extends StatelessWidget {
                               horizontal: 5, vertical: 2),
                           decoration: BoxDecoration(
                             color: selected
-                                ? const Color(0xFF39786D)
-                                : const Color(0xFFDCE6E0),
+                                ? const Color(0xFFFFD641)
+                                : const Color(0xFFDCE4EF),
                             borderRadius: BorderRadius.circular(7),
                           ),
                           child: Text(
@@ -842,8 +1059,8 @@ class _DashboardTab extends StatelessWidget {
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
                               color: selected
-                                  ? Colors.white
-                                  : const Color(0xFF51685B),
+                                  ? const Color(0xFF172D50)
+                                  : const Color(0xFF526784),
                             ),
                           ),
                         ),
@@ -880,10 +1097,10 @@ class _EmptyState extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(18),
               decoration: const BoxDecoration(
-                color: Color(0xFFE6EFE8),
+                color: Color(0xFFE8EDF5),
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: 30, color: const Color(0xFF47725A)),
+              child: Icon(icon, size: 30, color: const Color(0xFF172D50)),
             ),
             const SizedBox(height: 18),
             Text(
@@ -897,7 +1114,7 @@ class _EmptyState extends StatelessWidget {
               textAlign: TextAlign.center,
               style: const TextStyle(
                 height: 1.5,
-                color: Color(0xFF718176),
+                color: Color(0xFF62748A),
                 fontSize: 13,
               ),
             ),
