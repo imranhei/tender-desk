@@ -263,164 +263,189 @@ class _LoginPageState extends State<LoginPage> {
             ? 'Set a new password'
             : 'Forgot password?';
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, bounds) => SingleChildScrollView(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: bounds.maxHeight),
-              child: Center(
+        backgroundColor: Colors.white,
+        body: Container(
+          width: double.infinity,
+          height: double.infinity,
+          decoration: BoxDecoration(
+            gradient: login
+                ? const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color(0xFFD9F4F8),
+                      Color(0xFFE9F4DC),
+                      Color(0xFFFFF3C4),
+                    ],
+                    stops: [0.0, 0.5, 1.0],
+                  )
+                : null,
+          ),
+          child: SafeArea(
+            child: LayoutBuilder(
+              builder: (context, bounds) => SingleChildScrollView(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 410),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 28, vertical: 28),
-                    child: Arrival(
-                      child: AutofillGroup(
-                        onDisposeAction: AutofillContextAction.cancel,
-                        child: Form(
-                          key: _form,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Center(
-                                child: Container(
-                                  width: 58,
-                                  height: 58,
-                                  decoration: BoxDecoration(
-                                    color: sun,
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  child: const Icon(Icons.check_rounded,
-                                      size: 38, color: Color(0xff135be4)),
-                                ),
-                              ),
-                              const SizedBox(height: 20),
-                              Text(title,
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    color: ink,
-                                    fontSize: 24,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: -.55,
-                                  )),
-                              if (!login) ...[
-                                const SizedBox(height: 9),
-                                Text(
-                                    reset
-                                        ? 'Enter your reset code and new password.'
-                                        : 'Enter your registered email address.',
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                        color: muted, fontSize: 14)),
-                              ],
-                              const SizedBox(height: 30),
-                              if (!reset) ...[
-                                label(login ? 'Username' : 'Work email'),
-                                identityField(login),
-                              ],
-                              if (reset) ...[
-                                label('Reset code'),
-                                TextFormField(
-                                  key: const ValueKey('reset-code'),
-                                  controller: _code,
-                                  enabled: !busy,
-                                  autocorrect: false,
-                                  enableSuggestions: false,
-                                  textInputAction: TextInputAction.next,
-                                  decoration: const InputDecoration(
-                                      hintText: 'Paste reset code',
-                                      prefixIcon: Icon(Icons.key_rounded)),
-                                  validator: (v) => (v ?? '').trim().isEmpty
-                                      ? 'Enter your reset code.'
-                                      : null,
-                                ),
-                              ],
-                              if (login || reset) ...[
-                                const SizedBox(height: 18),
-                                label(login ? 'Password' : 'New password'),
-                                passwordField(login),
-                              ],
-                              if (login)
-                                Wrap(
-                                  alignment: WrapAlignment.spaceBetween,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  children: [
-                                    if (SavedLogin.available)
-                                      InkWell(
-                                        onTap: busy
-                                            ? null
-                                            : () => toggle(!remember),
-                                        child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Checkbox(
-                                                value: remember,
-                                                activeColor:
-                                                    const Color(0xff135be4),
-                                                visualDensity:
-                                                    VisualDensity.compact,
-                                                onChanged: busy
-                                                    ? null
-                                                    : (v) => toggle(v == true),
-                                              ),
-                                              const Text('Remember me',
-                                                  style:
-                                                      TextStyle(fontSize: 13)),
-                                            ]),
+                  constraints: BoxConstraints(minHeight: bounds.maxHeight),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 410),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 28, vertical: 28),
+                        child: Arrival(
+                          child: AutofillGroup(
+                            onDisposeAction: AutofillContextAction.cancel,
+                            child: Form(
+                              key: _form,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Center(
+                                    child: Container(
+                                      width: 58,
+                                      height: 58,
+                                      decoration: BoxDecoration(
+                                        color: sun,
+                                        borderRadius: BorderRadius.circular(16),
                                       ),
+                                      child: const Icon(Icons.check_rounded,
+                                          size: 38, color: Color(0xff135be4)),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 20),
+                                  Text(title,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        color: ink,
+                                        fontSize: 24,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: -.55,
+                                      )),
+                                  if (!login) ...[
+                                    const SizedBox(height: 9),
+                                    Text(
+                                        reset
+                                            ? 'Enter your reset code and new password.'
+                                            : 'Enter your registered email address.',
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                            color: muted, fontSize: 14)),
+                                  ],
+                                  const SizedBox(height: 30),
+                                  if (!reset) ...[
+                                    label(login ? 'Username' : 'Work email'),
+                                    identityField(login),
+                                  ],
+                                  if (reset) ...[
+                                    label('Reset code'),
+                                    TextFormField(
+                                      key: const ValueKey('reset-code'),
+                                      controller: _code,
+                                      enabled: !busy,
+                                      autocorrect: false,
+                                      enableSuggestions: false,
+                                      textInputAction: TextInputAction.next,
+                                      decoration: const InputDecoration(
+                                          hintText: 'Paste reset code',
+                                          prefixIcon: Icon(Icons.key_rounded)),
+                                      validator: (v) => (v ?? '').trim().isEmpty
+                                          ? 'Enter your reset code.'
+                                          : null,
+                                    ),
+                                  ],
+                                  if (login || reset) ...[
+                                    const SizedBox(height: 18),
+                                    label(login ? 'Password' : 'New password'),
+                                    passwordField(login),
+                                  ],
+                                  if (login)
+                                    Wrap(
+                                      alignment: WrapAlignment.spaceBetween,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      children: [
+                                        if (SavedLogin.available)
+                                          InkWell(
+                                            onTap: busy
+                                                ? null
+                                                : () => toggle(!remember),
+                                            child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Checkbox(
+                                                    value: remember,
+                                                    activeColor:
+                                                        const Color(0xff135be4),
+                                                    visualDensity:
+                                                        VisualDensity.compact,
+                                                    onChanged: busy
+                                                        ? null
+                                                        : (v) =>
+                                                            toggle(v == true),
+                                                  ),
+                                                  const Text('Remember me',
+                                                      style: TextStyle(
+                                                          fontSize: 13)),
+                                                ]),
+                                          ),
+                                        TextButton(
+                                            onPressed: busy
+                                                ? null
+                                                : () => change(_Mode.request),
+                                            child:
+                                                const Text('Forgot password?')),
+                                      ],
+                                    ),
+                                  if (error != null || notice != null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 12),
+                                      child: Semantics(
+                                        liveRegion: true,
+                                        child: Text(error ?? notice!,
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              height: 1.45,
+                                              color: error != null
+                                                  ? Theme.of(context)
+                                                      .colorScheme
+                                                      .error
+                                                  : muted,
+                                            )),
+                                      ),
+                                    ),
+                                  const SizedBox(height: 16),
+                                  FilledButton(
+                                    onPressed: busy ? null : submit,
+                                    child: busy
+                                        ? const SizedBox.square(
+                                            dimension: 22,
+                                            child: CircularProgressIndicator(
+                                                color: ink, strokeWidth: 2.2))
+                                        : Text(login
+                                            ? 'Sign in'
+                                            : reset
+                                                ? 'Save new password'
+                                                : 'Request reset code'),
+                                  ),
+                                  if (mode == _Mode.request) ...[
+                                    const SizedBox(height: 8),
                                     TextButton(
                                         onPressed: busy
                                             ? null
-                                            : () => change(_Mode.request),
-                                        child: const Text('Forgot password?')),
+                                            : () => change(_Mode.reset),
+                                        child: const Text(
+                                            'I already have a code')),
                                   ],
-                                ),
-                              if (error != null || notice != null)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 12),
-                                  child: Semantics(
-                                    liveRegion: true,
-                                    child: Text(error ?? notice!,
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          height: 1.45,
-                                          color: error != null
-                                              ? Theme.of(context)
-                                                  .colorScheme
-                                                  .error
-                                              : muted,
-                                        )),
-                                  ),
-                                ),
-                              const SizedBox(height: 16),
-                              FilledButton(
-                                onPressed: busy ? null : submit,
-                                child: busy
-                                    ? const SizedBox.square(
-                                        dimension: 22,
-                                        child: CircularProgressIndicator(
-                                            color: ink, strokeWidth: 2.2))
-                                    : Text(login
-                                        ? 'Sign in'
-                                        : reset
-                                            ? 'Save new password'
-                                            : 'Request reset code'),
+                                  if (!login)
+                                    TextButton(
+                                        onPressed: busy
+                                            ? null
+                                            : () => change(_Mode.login),
+                                        child: const Text('Back to sign in')),
+                                ],
                               ),
-                              if (mode == _Mode.request) ...[
-                                const SizedBox(height: 8),
-                                TextButton(
-                                    onPressed:
-                                        busy ? null : () => change(_Mode.reset),
-                                    child: const Text('I already have a code')),
-                              ],
-                              if (!login)
-                                TextButton(
-                                    onPressed:
-                                        busy ? null : () => change(_Mode.login),
-                                    child: const Text('Back to sign in')),
-                            ],
+                            ),
                           ),
                         ),
                       ),
@@ -430,8 +455,6 @@ class _LoginPageState extends State<LoginPage> {
               ),
             ),
           ),
-        ),
-      ),
-    );
+        ));
   }
 }

@@ -1,7 +1,10 @@
 import 'dart:ui' as ui;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
+import 'dashboard_theme.dart';
 import 'models.dart';
 import 'style.dart' show LoadingCenter, Notice;
 
@@ -49,7 +52,7 @@ List<Field> tenderFields(Tender t) => [
 
 /// Render from the complete model, independent of the visible scroll area.
 class TenderPng {
-  static const _ink = Color(0xff162e28), _green = Color(0xff12654c);
+  static const _ink = Color(0xFF151515), _accent = Color(0xFF2861C5);
   static const _width = 1080.0, _bottom = 3000.0;
   late ui.PictureRecorder _rec;
   late Canvas _canvas;
@@ -99,7 +102,7 @@ class TenderPng {
           ..strokeJoin = StrokeJoin.round
           ..style = PaintingStyle.stroke);
     _text('Tender Mate', 38, 140, 53, 540, _ink, FontWeight.w800);
-    _text('INTERNAL    /    ${_images.length + 1}', 25, 800, 64, 260, _green,
+    _text('INTERNAL    /    ${_images.length + 1}', 25, 800, 64, 260, _accent,
         FontWeight.w700);
     _y = 148;
   }
@@ -148,7 +151,7 @@ class TenderPng {
       await _room(q.height + 84);
       if (!title) {
         _y += _text(first ? label : '$label (continued)', 25, 52, _y, 976,
-                _green, FontWeight.w700) +
+                _accent, FontWeight.w700) +
             8;
       }
       q.paint(_canvas, Offset(52, _y));
@@ -183,11 +186,11 @@ class TenderPng {
                 Rect.fromLTWH(48, _y, 984, h), const Radius.circular(18)),
             Paint()
               ..color = (i == 6 || i == 8)
-                  ? const Color(0xfffff7d9)
-                  : const Color(0xfff0f6f3));
+                  ? dashboardLightYellow
+                  : dashboardLightNavy);
         for (int j = 0; j < 2; j++) {
           final x = 70.0 + j * 492;
-          _text(pair[j].$1, 24, x, _y + 18, 456, _green, FontWeight.w600);
+          _text(pair[j].$1, 24, x, _y + 18, 456, _accent, FontWeight.w600);
           values[j].paint(_canvas, Offset(x, _y + 56));
         }
         _y += h + 12;
@@ -229,8 +232,22 @@ class _PngPreviewState extends State<PngPreview> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-      appBar: AppBar(title: const Text('PNG preview')),
-      backgroundColor: const Color(0xffedf3ef),
+      appBar: AppBar(
+        title: const Text(
+          'PNG preview',
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 20,
+          ),
+        ),
+        toolbarHeight: 64,
+        backgroundColor: Colors.white,
+        foregroundColor: dashboardNavy,
+        surfaceTintColor: Colors.transparent,
+        elevation: 2,
+        scrolledUnderElevation: 2,
+      ),
+      backgroundColor: dashboardBackground,
       body: SafeArea(
           child: FutureBuilder<List<Uint8List>>(
               future: pages,
@@ -276,6 +293,10 @@ class _PngPreviewState extends State<PngPreview> {
                         if (!kIsWeb &&
                             defaultTargetPlatform == TargetPlatform.android)
                           FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: dashboardYellow,
+                                foregroundColor: dashboardNavy,
+                              ),
                               onPressed: busy ? null : () => share(images),
                               icon: const Icon(Icons.share_outlined),
                               label: Text(busy

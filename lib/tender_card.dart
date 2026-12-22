@@ -45,7 +45,7 @@ class TenderCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(13),
-        side: const BorderSide(color: Color(0xFFDFE8E2)),
+        side: const BorderSide(color: Color(0xFFDCE5F0)),
       ),
       child: InkWell(
         onTap: onOpen,
@@ -61,7 +61,7 @@ class TenderCard extends StatelessWidget {
                         maxWidth: MediaQuery.sizeOf(context).width * .29),
                     child: _Tag(tender.source.isEmpty ? 'NT' : tender.source,
                         foreground: primary,
-                        background: const Color(0xFFE7F0EB)),
+                        background: const Color(0xFFE8EDF5)),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -78,7 +78,7 @@ class TenderCard extends StatelessWidget {
                     ),
                   ),
                   if (!tender.isOpen)
-                    const _Tag('Closed', foreground: Color(0xFF62716A)),
+                    const _Tag('Closed', foreground: Color(0xFF62748A)),
                   IconButton(
                     tooltip: 'Edit fields',
                     onPressed: busy ? null : onEdit,
@@ -112,7 +112,7 @@ class TenderCard extends StatelessWidget {
                 margin: const EdgeInsets.only(right: 4),
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
                 decoration: BoxDecoration(
-                    color: const Color(0xFFF3F7F4),
+                    color: const Color(0xFFF0F3F8),
                     borderRadius: BorderRadius.circular(8)),
                 child: LayoutBuilder(builder: (context, constraints) {
                   final opening = _CompactDate(
@@ -193,11 +193,11 @@ class TenderCard extends StatelessWidget {
                                   '${tender.cbdName}: ${tender.distanceDisplay}'),
                           if (tender.fitFor.isEmpty)
                             const _Tag('Fit: not set',
-                                foreground: Color(0xFF65786D))
+                                foreground: Color(0xFF62748A))
                           else
                             ...tender.fitFor.map((fit) => _Tag(fit,
-                                foreground: const Color(0xFF126457),
-                                background: const Color(0xFFE7F0EB))),
+                                foreground: const Color(0xFF172D50),
+                                background: const Color(0xFFE8EDF5))),
                         ]),
                   ),
                   Icon(Icons.chevron_right_rounded, size: 19, color: primary),
@@ -230,7 +230,7 @@ class _CompactDate extends StatelessWidget {
         children: [
           Text(label,
               style: TextStyle(
-                  fontSize: 10, color: accent ?? const Color(0xFF687C70))),
+                  fontSize: 10, color: accent ?? const Color(0xFF62748A))),
           const SizedBox(height: 2),
           Text(value,
               style: TextStyle(
@@ -238,14 +238,14 @@ class _CompactDate extends StatelessWidget {
           if (time != null)
             Text(time!,
                 style: TextStyle(
-                    fontSize: 10, color: accent ?? const Color(0xFF687C70))),
+                    fontSize: 10, color: accent ?? const Color(0xFF62748A))),
         ],
       );
 }
 
 class _Tag extends StatelessWidget {
   const _Tag(this.text,
-      {required this.foreground, this.background = const Color(0xFFF1F4F2)});
+      {required this.foreground, this.background = const Color(0xFFF1F4F8)});
   final String text;
   final Color foreground, background;
   @override
@@ -277,7 +277,7 @@ class _Meta extends StatelessWidget {
             child: Icon(
               icon,
               size: 14,
-              color: const Color(0xFF687C70),
+              color: const Color(0xFF62748A),
             ),
           ),
           const WidgetSpan(
@@ -287,7 +287,7 @@ class _Meta extends StatelessWidget {
         ]),
         style: const TextStyle(
           fontSize: 11,
-          color: Color(0xFF586E62),
+          color: Color(0xFF526784),
           height: 1.3,
         ),
       );
